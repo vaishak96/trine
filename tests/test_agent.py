@@ -97,3 +97,22 @@ def test_system_prompt_safety_rules():
     for needle in ("never diagnose", "medication", "specific stocks", "cannot move money",
                    "not medical or financial advice"):
         assert needle in s
+
+
+def test_long_history_is_trimmed_and_never_starts_on_a_tool_result(seeded):
+    from trine.agent import MAX_HISTORY, trim_history
+
+    hist = []
+    for i in range(30):
+        hist += [{"role": "user", "content": f"q{i}"},
+                 {"role": "assistant", "content": "", "tool_calls": [tool_call("list_goals", {})]},
+                 {"role": "tool", "tool_call_id": "c1", "content": "{}"},
+                 {"role": "assistant", "content": f"a{i}"}]
+    t = trim_history(hist)
+    assert len(t) <= MAX_HISTORY and t[0]["role"] == "user" and t[-1]["content"] == "a29"
+    llm = FakeLLM([{"content": "ok"}])
+    a = Agent(llm, seeded, TODAY)
+    a.history = hist
+    a.ask("new")
+    sent = llm.calls[0]["messages"]
+    assert len(sent) <= MAX_HISTORY + 2 and sent[1]["role"] == "user"

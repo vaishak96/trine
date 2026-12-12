@@ -61,6 +61,15 @@ REVIEW_PROMPT = (
 )
 
 MAX_STEPS = 6
+MAX_HISTORY = 16  # messages sent to the model; small local models have small context windows
+
+
+def trim_history(history: list[dict]) -> list[dict]:
+    """Last MAX_HISTORY messages, starting at a user message so no tool result is orphaned."""
+    h = history[-MAX_HISTORY:]
+    while h and h[0].get("role") != "user":
+        h = h[1:]
+    return h or history[-1:]
 
 
 @dataclass
@@ -260,7 +269,7 @@ class Agent:
                 f"{n:%H:%M}. Use this to turn 'tomorrow 6pm' into YYYY-MM-DD HH:MM.")
 
     def _call(self, use_tools: bool) -> dict:
-        messages = [{"role": "system", "content": self._system()}, *self.history]
+        messages = [{"role": "system", "content": self._system()}, *trim_history(self.history)]
         try:
             return self.client.chat(messages, self._specs() if use_tools else None)
         except ToolsUnsupported:
