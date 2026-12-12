@@ -120,7 +120,8 @@ class GoalProgress:
         g = self.goal
         label = g.title or f"{g.area}/{g.kind}" + (f"/{g.category}" if g.category else "")
         rel = "at least" if g.direction == "at_least" else "at most"
-        act = "no data" if self.actual is None else f"{_fmt(self.actual)}{g.unit and ' ' + g.unit}"
+        unit = g.unit and " " + g.unit
+        act = "no data" if self.actual is None else f"{_fmt_vs(self.actual, g.target)}{unit}"
         state = {True: "on track", False: "off track", None: "not started"}[self.on_track]
         return (f"#{g.id} {label}: {act} this {g.period} "
                 f"(goal {rel} {_fmt(g.target)}{g.unit and ' ' + g.unit}) - {state}")
@@ -145,6 +146,12 @@ def goal_progress(db: DB, goal: Goal, today: date) -> GoalProgress:
 
 def _fmt(x: float) -> str:
     return f"{x:.1f}".rstrip("0").rstrip(".") if x != int(x) else str(int(x))
+
+
+def _fmt_vs(actual: float, target: float) -> str:
+    """Like _fmt, but never shows 6.96 as "7" next to a goal of 7 (it would read as on track)."""
+    s = _fmt(actual)
+    return f"{actual:.2f}" if s == _fmt(target) and actual != target else s
 
 
 # ---- cross-area patterns ---------------------------------------------------

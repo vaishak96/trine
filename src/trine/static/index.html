@@ -131,8 +131,6 @@ footer{border-top:1px solid var(--line);padding:16px 0 24px;color:var(--dim);fon
     <div id="logmsg" class="msg" role="status" aria-live="polite"></div>
     <p class="hint">Auto recognises sleep, steps, workout, weight, mood as health; spend and income as wealth; any other word is a skill. Health and skill take 45m, 1.5h or 1h30m; money takes a number then a category.</p>
   </form>
-  <h2 style="margin-top:18px">Recent entries <small id="total"></small></h2>
-  <ul class="plain" id="entries"></ul>
 </section>
 
 <section class="card c5" aria-labelledby="h-goals">
@@ -192,6 +190,11 @@ footer{border-top:1px solid var(--line);padding:16px 0 24px;color:var(--dim);fon
   </form>
 </section>
 
+<section class="card c12" aria-labelledby="h-recent">
+  <h2 id="h-recent">Recent entries <small id="total"></small></h2>
+  <ul class="plain" id="entries"></ul>
+</section>
+
 <section class="card c12" aria-labelledby="h-imp">
   <h2 id="h-imp">Import CSV</h2>
   <form id="impform">
@@ -238,6 +241,8 @@ async function api(path, body) {
 }
 function say(id, text, kind) { const m = $(id); m.textContent = text; m.className = "msg " + (kind || ""); }
 const fmt = (x) => (Math.round(x * 10) / 10).toString();
+// 6.96 must not show as "7" next to a goal of 7: it would read as on track.
+const fmtVs = (x, t) => (fmt(x) === fmt(t) && x !== t ? x.toFixed(2) : fmt(x));
 const unitOf = (u) => u ? " " + u : "";
 
 async function load() {
@@ -279,7 +284,7 @@ function renderGoals() {
     box.append(el("div", {class: "goal"},
       el("div", {class: "top"}, el("strong", {text: label}), el("span", {class: "state " + st[1], text: st[0]})),
       bar,
-      el("div", {class: "top"}, el("span", {class: "hint", text: (g.actual === null ? "no data" : fmt(g.actual) + unitOf(g.unit)) +
+      el("div", {class: "top"}, el("span", {class: "hint", text: (g.actual === null ? "no data" : fmtVs(g.actual, g.target) + unitOf(g.unit)) +
         " this " + g.period + " (goal " + rel + " " + fmt(g.target) + unitOf(g.unit) + ")"}), rm)));
   }
 }

@@ -100,3 +100,11 @@ def test_days_before_tracking_started_are_not_zeros(db):
     for i in range(8):
         db.add_entry(TODAY - timedelta(days=i), "skill", "python", 30, "min")
     assert not [n for n in stats.patterns(db, TODAY) if n.key == "sleep_vs_skill"]
+
+
+def test_goal_line_does_not_round_a_miss_up_to_the_target():
+    from trine.stats import _fmt_vs
+
+    assert _fmt_vs(6.96, 7) == "6.96"
+    assert _fmt_vs(7, 7) == "7"
+    assert _fmt_vs(6.5, 7) == "6.5"
