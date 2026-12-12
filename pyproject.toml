@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "trine"            # distribution name; rename here and in src/
-version = "0.1.0"
+version = "0.2.0"
 description = "Local-first LLM personal agent for health, wealth and skills. Your data stays on your device."
 readme = "README.md"
 license = { text = "Apache-2.0" }
