@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 from platformdirs import user_config_dir, user_data_dir
@@ -21,7 +21,11 @@ ENV_MAP = {
     "api_key": "TRINE_API_KEY",
     "timeout": "TRINE_TIMEOUT",
     "reasoning_effort": "TRINE_REASONING_EFFORT",
+    "provider": "TRINE_PROVIDER",
 }
+
+# config.json key -> Config field, where they differ (Claude Desktop uses "mcpServers")
+JSON_KEYS = {"mcpServers": "mcp_servers", "mcpAllow": "mcp_allow"}
 
 
 @dataclass
@@ -32,12 +36,29 @@ class Config:
     timeout: float = 120.0
     # "none" turns thinking off on Ollama thinking models (qwen3.5, ...); empty = not sent
     reasoning_effort: str = ""
+    provider: str = ""  # name of the active provider; empty = the legacy single endpoint above
+    providers: dict = field(default_factory=dict)  # name -> {type, base_url, api_key_env, ...}
+    mcp_servers: dict = field(default_factory=dict)  # Claude-Desktop-style mcpServers block
+    mcp_allow: list = field(default_factory=list)  # namespaced MCP tools that skip the prompt
 
     def masked(self) -> dict:
         d = {f.name: getattr(self, f.name) for f in fields(self)}
-        key = d["api_key"]
-        d["api_key"] = "(unset)" if not key else (key[:2] + "***" if len(key) > 4 else "***")
+        d["api_key"] = _mask(d["api_key"])
+        d["providers"] = {
+            n: {k: (_mask(v) if k == "api_key" else v) for k, v in p.items()}
+            for n, p in self.providers.items() if isinstance(p, dict)
+        }
+        # server env values often hold secrets
+        d["mcp_servers"] = {
+            n: {k: ({e: "***" for e in v} if k == "env" and isinstance(v, dict) else v)
+                for k, v in s.items()}
+            for n, s in self.mcp_servers.items() if isinstance(s, dict)
+        }
         return d
+
+
+def _mask(key: str) -> str:
+    return "(unset)" if not key else (key[:2] + "***" if len(key) > 4 else "***")
 
 
 def home_dir() -> Path:
@@ -61,9 +82,16 @@ def load_config() -> Config:
     path = config_path()
     if path.is_file():
         data = json.loads(path.read_text(encoding="utf-8"))
+        for jk, fk in JSON_KEYS.items():
+            if jk in data:
+                data[fk] = data[jk]
         for f in fields(Config):
             if f.name in data:
-                setattr(cfg, f.name, type(getattr(cfg, f.name))(data[f.name]))
+                kind = type(getattr(cfg, f.name))
+                val = data[f.name]
+                if kind in (dict, list) and not isinstance(val, kind):
+                    raise ValueError(f"config.json: {f.name} must be a {kind.__name__}")
+                setattr(cfg, f.name, kind(val))
     for name, var in ENV_MAP.items():
         val = os.environ.get(var)
         if val is not None and val != "":
