@@ -20,6 +20,7 @@ ENV_MAP = {
     "model": "TRINE_MODEL",
     "api_key": "TRINE_API_KEY",
     "timeout": "TRINE_TIMEOUT",
+    "reasoning_effort": "TRINE_REASONING_EFFORT",
 }
 
 
@@ -29,6 +30,8 @@ class Config:
     model: str = "llama3.2:3b"
     api_key: str = "ollama"  # Ollama ignores it; hosted endpoints need a real one
     timeout: float = 120.0
+    # "none" turns thinking off on Ollama thinking models (qwen3.5, ...); empty = not sent
+    reasoning_effort: str = ""
 
     def masked(self) -> dict:
         d = {f.name: getattr(self, f.name) for f in fields(self)}

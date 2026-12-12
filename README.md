@@ -40,11 +40,12 @@ never made up.
 
 ```bash
 git clone <your-fork-or-this-repo> trine && cd trine
-python -m venv .venv && . .venv/bin/activate
+python3.12 -m venv .venv && . .venv/bin/activate   # any Python 3.10+
 pip install -e ".[dev]"
 ```
 
-(Not on PyPI yet.) For the agent features, run any OpenAI-compatible server, for example
+(Not on PyPI yet.) trine needs Python 3.10 or newer. On macOS the built-in `python3` is 3.9,
+so install a newer one first (`brew install python@3.12` or `uv python install 3.12`). For the agent features, run any OpenAI-compatible server, for example
 [Ollama](https://ollama.com): `ollama pull llama3.2:3b`.
 
 ## Quickstart
@@ -166,6 +167,7 @@ then defaults.
 | `model` | `TRINE_MODEL` | `llama3.2:3b` |
 | `api_key` | `TRINE_API_KEY` | `ollama` (ignored by Ollama) |
 | `timeout` (s) | `TRINE_TIMEOUT` | `120` |
+| `reasoning_effort` | `TRINE_REASONING_EFFORT` | unset (not sent). `none` turns thinking off on Ollama thinking models |
 | data directory | `TRINE_HOME` | platform user data dir |
 
 ## Development
@@ -186,6 +188,9 @@ pytest -q          # no network; the agent is tested with a scripted fake LLM cl
   number (no currency or conversion). CSV formats are generic; no vendor-specific parsers.
 - Small local models can ignore the system prompt, misread numbers, or be vague. Treat the
   digest as the source of truth. trine is not a medical or financial product.
+- Thinking models (for example `qwen3.5` on Ollama) can spend the whole token budget reasoning
+  and return no answer. trine reports that as an error instead of printing a cut-off reply;
+  set `TRINE_REASONING_EFFORT=none` to turn thinking off.
 - Tool calling needs a model/endpoint that supports it; otherwise trine degrades to the
   digest-in-prompt mode.
 - English only. No reminders or scheduling: run `trine checkin` from cron/launchd yourself.

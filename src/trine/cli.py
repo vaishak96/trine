@@ -87,7 +87,9 @@ def _first_run_notice(db: DB) -> None:
 
 
 def _make_client(cfg: Config) -> LLMClient:
-    return OpenAICompatClient(cfg.base_url, cfg.model, cfg.api_key, cfg.timeout)
+    return OpenAICompatClient(
+        cfg.base_url, cfg.model, cfg.api_key, cfg.timeout, cfg.reasoning_effort
+    )
 
 
 def main(argv: list[str] | None = None, client: LLMClient | None = None) -> int:
