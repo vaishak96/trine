@@ -11,18 +11,38 @@ HEALTH_KINDS = {"sleep", "steps", "workout", "meditation", "weight", "resting_hr
 WEALTH_KINDS = {"spend", "income"}
 
 
-def log_entry(db: DB, area: str, kind: str, raw_value: str, category: str = "",
-              on: str | None = None, note: str = "", today: date | None = None) -> dict:
-    """Validate and store one manual entry. Raises ParseError with a user-safe message."""
+def preview_entry(area: str, kind: str, raw_value: str, category: str = "",
+                  on: str | None = None, note: str = "", today: date | None = None) -> dict:
+    """Parse and validate one entry without writing it. Raises ParseError (user-safe text).
+
+    The single place where typed or model-proposed values become canonical, so the
+    confirmation card, the CLI and the dashboard can never disagree.
+    """
+    area = clean_area(area)
     kind = clean_word(kind, "kind")
     value, unit = canonical_value(area, kind, raw_value)
     cat = clean_word(category, "category") if category else ""
     if cat and area != "wealth":
         raise ParseError("a category is only used for wealth entries; use --note instead")
     day = parse_date(on, today)
-    eid = db.add_entry(day, area, kind, value, unit, cat, note[:200])
-    return {"id": eid, "day": str(day), "area": area, "kind": kind, "category": cat,
-            "value": value, "unit": unit}
+    return {"day": str(day), "area": area, "kind": kind, "category": cat,
+            "value": value, "unit": unit, "note": note[:200]}
+
+
+def log_entry(db: DB, area: str, kind: str, raw_value: str, category: str = "",
+              on: str | None = None, note: str = "", today: date | None = None) -> dict:
+    """Validate and store one manual entry. Raises ParseError with a user-safe message."""
+    p = preview_entry(area, kind, raw_value, category, on, note, today)
+    eid = db.add_entry(date.fromisoformat(p["day"]), p["area"], p["kind"], p["value"],
+                       p["unit"], p["category"], p["note"])
+    return {"id": eid, **{k: p[k] for k in ("day", "area", "kind", "category", "value", "unit")}}
+
+
+def describe_entry(p: dict) -> str:
+    cat = f"/{p['category']}" if p["category"] else ""
+    unit = f" {p['unit']}" if p["unit"] else ""
+    note = f' (note: "{p["note"]}")' if p["note"] else ""
+    return f"Log {p['area']}/{p['kind']}{cat} {p['value']:g}{unit} on {p['day']}{note}"
 
 
 def add_goal(db: DB, area: str, kind: str, raw_target: str, period: str = "week",

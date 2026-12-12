@@ -25,7 +25,8 @@ ENV_MAP = {
 }
 
 # config.json key -> Config field, where they differ (Claude Desktop uses "mcpServers")
-JSON_KEYS = {"mcpServers": "mcp_servers", "mcpAllow": "mcp_allow"}
+JSON_KEYS = {"mcpServers": "mcp_servers", "mcpAllow": "mcp_allow",
+             "emailContacts": "email_contacts"}
 
 
 @dataclass
@@ -40,6 +41,8 @@ class Config:
     providers: dict = field(default_factory=dict)  # name -> {type, base_url, api_key_env, ...}
     mcp_servers: dict = field(default_factory=dict)  # Claude-Desktop-style mcpServers block
     mcp_allow: list = field(default_factory=list)  # namespaced MCP tools that skip the prompt
+    smtp: dict = field(default_factory=dict)  # {host, port, user, from, security}; no password
+    email_contacts: list = field(default_factory=list)  # addresses the agent may draft to
 
     def masked(self) -> dict:
         d = {f.name: getattr(self, f.name) for f in fields(self)}

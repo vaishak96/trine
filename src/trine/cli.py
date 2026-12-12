@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import __version__, stats
 from .actions import add_goal, log_entry
-from .agent import DISCLAIMER, Agent
+from .agent import DISCLAIMER, Agent, ApprovalRequest
 from .config import Config, config_path, db_path, load_config
 from .csvio import import_expenses, import_fitness
 from .db import DB
-from .llm import LLMClient, LLMError, OpenAICompatClient
+from .llm import LLMClient, LLMError
+from .mailer import SmtpConfig
+from .mcp import McpManager
 from .parsing import AREAS, ParseError, parse_date
+from .providers import active_name, listed, make_client, pick
+from .reminders import describe_reminder, preview_reminder, run_due
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -74,6 +79,31 @@ def build_parser() -> argparse.ArgumentParser:
         s.add_argument("--offline", action="store_true", help="print the digest, skip the LLM")
     s = sub.add_parser("chat", help="chat with the agent (history is not saved)")
     s.add_argument("message", nargs="?", help="one-shot question instead of an interactive session")
+    s.add_argument("--provider", help="provider name (see 'trine providers')")
+    s.add_argument("--model", help="model name for this chat")
+    s.add_argument("--no-mcp", action="store_true", help="do not start configured MCP servers")
+
+    sub.add_parser("providers", help="list known model providers (keys are never shown)")
+    m = sub.add_parser("mcp", help="MCP servers from config.json").add_subparsers(
+        dest="mcp_cmd", required=True)
+    m.add_parser("list", help="start each configured server, list its tools, stop it")
+    r = sub.add_parser("remind", help="reminders").add_subparsers(dest="rem_cmd", required=True)
+    s = r.add_parser("add", help='e.g. remind add "call mom" --at "2026-12-13 18:00"')
+    s.add_argument("text")
+    s.add_argument("--at", required=True, help="local time, YYYY-MM-DD HH:MM")
+    s.add_argument("--repeat", choices=("none", "daily", "weekly"), default="none")
+    r.add_parser("list", help="pending and due reminders")
+    for nm, h in (("done", "mark a due reminder done"), ("rm", "delete a reminder")):
+        s = r.add_parser(nm, help=h)
+        s.add_argument("id", type=int)
+    s = r.add_parser("run", help="deliver due reminders once and exit (for launchd or cron)")
+    s.add_argument("--quiet", action="store_true")
+    sub.add_parser("audit", help="what the agent asked to do, and your answer")
+    m = sub.add_parser("memory", help="notes the agent may use").add_subparsers(
+        dest="mem_cmd", required=True)
+    m.add_parser("list", help="show saved notes")
+    s = m.add_parser("rm", help="forget one note")
+    s.add_argument("id", type=int)
 
     s = sub.add_parser("ui", help="open the local dashboard in your browser")
     s.add_argument("--port", type=int, default=8765)
@@ -91,10 +121,29 @@ def _first_run_notice(db: DB) -> None:
         db.set_meta("disclaimer_shown", date.today().isoformat())
 
 
-def _make_client(cfg: Config) -> LLMClient:
-    return OpenAICompatClient(
-        cfg.base_url, cfg.model, cfg.api_key, cfg.timeout, cfg.reasoning_effort
-    )
+def _make_client(cfg: Config, provider: str | None = None, model: str | None = None) -> LLMClient:
+    return make_client(pick(cfg, provider, model))
+
+
+def _smtp(cfg: Config) -> SmtpConfig | None:
+    return SmtpConfig.from_dict(cfg.smtp) if cfg.smtp else None
+
+
+def _ask_tty(req: ApprovalRequest) -> bool:
+    """y/N prompt for CLI chat. Without a terminal the answer is no."""
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
+        print(f"[denied: {req.summary} (no terminal to ask)]", file=sys.stderr)
+        return False
+    print(f"\n{req.summary}", file=sys.stderr)
+    if req.kind == "email":  # show the whole draft, not a summary
+        for k in ("to", "subject", "body"):
+            print(f"  {k}: {req.args[k]}", file=sys.stderr)
+    else:
+        print(f"  arguments: {json.dumps(req.args)}", file=sys.stderr)
+    try:
+        return input("  allow? [y/N] ").strip().lower() in ("y", "yes")
+    except (EOFError, KeyboardInterrupt):
+        return False
 
 
 def main(argv: list[str] | None = None, client: LLMClient | None = None) -> int:
@@ -115,6 +164,16 @@ def main(argv: list[str] | None = None, client: LLMClient | None = None) -> int:
         for k, v in cfg.masked().items():
             print(f"{k:<12}: {v}")
         return 0
+    if args.cmd == "providers":
+        act = active_name(cfg)
+        for sp in listed(cfg):
+            where = "this device" if sp.local else "leaves this device"
+            mark = "*" if sp.name == act else " "
+            print(f"{mark} {sp.name:<11} {sp.type:<9} {sp.base_url:<38} "
+                  f"model={sp.model or '(none)'}  {where}")
+        return 0
+    if args.cmd == "mcp":
+        return _mcp_list(cfg)
 
     if args.cmd == "ui":
         from .server import serve
@@ -126,7 +185,7 @@ def main(argv: list[str] | None = None, client: LLMClient | None = None) -> int:
     try:
         _first_run_notice(db)
         return _dispatch(args, db, cfg, today, client)
-    except ParseError as e:
+    except (ParseError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     finally:
@@ -174,28 +233,109 @@ def _dispatch(args, db: DB, cfg: Config, today: date, client: LLMClient | None) 
         notes = stats.patterns(db, today, args.days)
         print("\n".join(f"- {n.text}" for n in notes) or "(no patterns yet; log more days)")
         return 0
+    if cmd == "remind":
+        return _remind(args, db)
+    if cmd == "audit":
+        for a in db.audit(50):
+            print(f"{a['at']}  {a['kind']:<9} {a['outcome']:<11} {a['summary']}")
+        return 0
+    if cmd == "memory":
+        if args.mem_cmd == "list":
+            for n in db.memories(100):
+                print(f"#{n['id']:<4} {n['created_at'][:10]}  {n['text']}")
+            return 0
+        ok = db.delete_memory(args.id)
+        print("forgotten" if ok else "no such note")
+        return 0 if ok else 1
     if cmd in ("checkin", "review"):
         if args.offline:
             print(stats.digest(db, today, 7))
             return 0
-        agent = Agent(client or _make_client(cfg), db, today)
+        agent = Agent(client or _make_client(cfg), db, today, approver=_ask_tty,
+                      contacts=cfg.email_contacts)
         return _run_llm(lambda: agent.checkin() if cmd == "checkin" else agent.review(), db, today)
     if cmd == "chat":
-        agent = Agent(client or _make_client(cfg), db, today)
-        if args.message:
-            return _run_llm(lambda: agent.ask(args.message), db, today)
-        print("trine chat (not saved). Type /quit to leave.")
-        while True:
-            try:
-                line = input("you> ").strip()
-            except (EOFError, KeyboardInterrupt):
-                print()
-                return 0
-            if line in ("/quit", "/exit"):
-                return 0
-            if line:
-                _run_llm(lambda line=line: agent.ask(line), db, today)
+        mcp = (McpManager(cfg.mcp_servers, cfg.mcp_allow)
+               if cfg.mcp_servers and not args.no_mcp else None)
+        try:
+            return _chat(args, db, cfg, today, client, mcp)
+        finally:
+            if mcp:
+                mcp.close()
     return 2
+
+
+def _chat(args, db: DB, cfg: Config, today: date, client: LLMClient | None,
+          mcp: McpManager | None) -> int:
+    try:
+        llm = client or _make_client(cfg, args.provider, args.model)
+    except LLMError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    agent = Agent(llm, db, today, approver=_ask_tty, mcp=mcp)
+    if args.message:
+        return _run_llm(lambda: agent.ask(args.message), db, today)
+    print("trine chat (not saved). Type /quit to leave.")
+    while True:
+        try:
+            line = input("you> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if line in ("/quit", "/exit"):
+            return 0
+        if line:
+            _run_llm(lambda line=line: agent.ask(line), db, today)
+
+
+def _remind(args, db: DB) -> int:
+    now = datetime.now()
+    if args.rem_cmd == "add":
+        p = preview_reminder(args.text, args.at, args.repeat, now)
+        rid = db.add_reminder(p["text"], p["at"], p["repeat"])
+        print(f"reminder #{rid}: {describe_reminder(p)}")
+        return 0
+    if args.rem_cmd == "list":
+        rows = db.reminders()
+        for r in rows:
+            mark = "DUE " if r["state"] == "fired" else "    "
+            rep = f" (repeats {r['repeat']})" if r["repeat"] else ""
+            print(f"#{r['id']:<4}{mark}{r['due_at']}  {r['text']}{rep}")
+        if not rows:
+            print("(no reminders)")
+        return 0
+    if args.rem_cmd == "run":
+        fired = run_due(db, now)
+        if not args.quiet:
+            for r in fired:
+                print(f"delivered: {r['text']}")
+        return 0
+    ok = (db.update_reminder(args.id, state="done") if args.rem_cmd == "done"
+          else db.delete_reminder(args.id))
+    print("ok" if ok else "no such reminder")
+    return 0 if ok else 1
+
+
+def _mcp_list(cfg: Config) -> int:
+    if not cfg.mcp_servers:
+        print('no MCP servers configured. Add an "mcpServers" block to '
+              f"{config_path()} (see README).")
+        return 0
+    mcp = McpManager(cfg.mcp_servers, cfg.mcp_allow)
+    try:
+        mcp.start()
+        bad = 0
+        for st in mcp.status():
+            if st["error"]:
+                bad += 1
+                print(f"{st['name']}: FAILED - {st['error']}")
+                continue
+            print(f"{st['name']}: {len(st['tools'])} tools ({st['command']})")
+            for t in st["tools"]:
+                print(f"  {t['name']}  {'allowlisted' if t['allowed'] else 'asks each time'}")
+        return 1 if bad else 0
+    finally:
+        mcp.close()
 
 
 def _run_llm(fn, db: DB, today: date) -> int:

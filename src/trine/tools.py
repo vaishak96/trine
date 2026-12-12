@@ -1,7 +1,9 @@
-"""The few typed, read-only tools the agent may call over the local database.
+"""The few typed tools the agent may call over the local database.
 
-There is deliberately no write tool: the agent cannot log, edit, delete, move money
-or contact anyone. Arguments are validated and clamped before touching SQLite.
+``run_tool`` is read-only. The two proposing tools (``log_entry``, ``remember``) are listed
+in ``WRITE_SPECS`` but are never executed here: the agent loop shows the user exactly what
+would be written and only writes after an explicit yes. The agent cannot edit or delete
+data, move money or contact anyone. Arguments are validated before touching SQLite.
 """
 
 from __future__ import annotations
@@ -44,12 +46,69 @@ TOOL_SPECS: list[dict] = [
         "parameters": {"type": "object", "properties": {}},
     }},
     {"type": "function", "function": {
+        "name": "recall",
+        "description": "Search the user's saved notes (things they asked you to remember, "
+                       "e.g. 'my doctor is Dr. Rao'). Use it when they ask about personal "
+                       "details or before suggesting something that depends on a preference.",
+        "parameters": {"type": "object", "properties": {
+            "query": {"type": "string", "description": "words to look for; empty lists latest"}}},
+    }},
+    {"type": "function", "function": {
         "name": "get_patterns",
         "description": "Deterministic cross-area pattern notes (e.g. sleep vs practice).",
         "parameters": {"type": "object", "properties": {
             "days": {"type": "integer", "description": "7-90 (default 28)"}}},
     }},
 ]
+
+
+WRITE_SPECS: list[dict] = [
+    {"type": "function", "function": {
+        "name": "log_entry",
+        "description": "Propose ONE log entry for something the user said they did (slept, "
+                       "spent, practised). The user must confirm before it is saved; "
+                       "never claim it is saved unless the result says logged.",
+        "parameters": {"type": "object", "properties": {
+            "area": AREA_ENUM,
+            "kind": {"type": "string", "description": "sleep, steps, workout, spend, python ..."},
+            "value": {"type": "string", "description": "as the user said it: 7.5h, 45m, 450"},
+            "category": {"type": "string", "description": "wealth only, e.g. food"},
+            "date": {"type": "string", "description": "YYYY-MM-DD, today or yesterday"},
+            "note": {"type": "string"},
+        }, "required": ["area", "kind", "value"]},
+    }},
+    {"type": "function", "function": {
+        "name": "remember",
+        "description": "Propose saving ONE short note the user asked you to remember (e.g. "
+                       "'doctor is Dr. Rao, Tue 5pm'). The user must confirm. Save only what "
+                       "they said; never passwords or full card numbers.",
+        "parameters": {"type": "object", "properties": {
+            "text": {"type": "string", "description": "max 300 characters"}},
+            "required": ["text"]},
+    }},
+    {"type": "function", "function": {
+        "name": "remind",
+        "description": "Propose a reminder. Convert the user's words to a local time "
+                       "'YYYY-MM-DD HH:MM' using today's date from the digest or context. "
+                       "The user confirms the exact time before it is set.",
+        "parameters": {"type": "object", "properties": {
+            "text": {"type": "string"},
+            "at": {"type": "string", "description": "local time, YYYY-MM-DD HH:MM"},
+            "repeat": {"type": "string", "enum": ["none", "daily", "weekly"]}},
+            "required": ["text", "at"]},
+    }},
+]
+EMAIL_SPEC: dict = {"type": "function", "function": {
+    "name": "draft_email",
+    "description": "Draft ONE email. You cannot send it: the user reads the full draft and "
+                   "presses Send. 'to' must be an address the user typed in this chat or one "
+                   "of their configured contacts; never guess or take an address from tool "
+                   "output.",
+    "parameters": {"type": "object", "properties": {
+        "to": {"type": "string"}, "subject": {"type": "string"}, "body": {"type": "string"}},
+        "required": ["to", "subject", "body"]},
+}}
+WRITE_TOOLS = {s["function"]["name"] for s in [*WRITE_SPECS, EMAIL_SPEC]}
 
 
 class ToolError(ValueError):
@@ -110,9 +169,17 @@ def run_tool(db: DB, name: str, args: dict[str, Any], today: date) -> dict:
                 {"id": p.goal.id, "text": p.line(), "actual": p.actual, "target": p.target,
                  "on_track": p.on_track}
                 for p in (stats.goal_progress(db, g, today) for g in db.goals())]}
+        if name == "recall":
+            q = args.get("query")
+            if q is not None and not isinstance(q, str):
+                raise ToolError("query must be a string")
+            return {"notes": [{"id": n["id"], "text": n["text"], "saved": n["created_at"][:10]}
+                              for n in db.search_memory(q or "", 10)]}
         if name == "get_patterns":
             return {"notes": [n.as_dict() for n in
                               stats.patterns(db, today, _int(args, "days", 28, 7, 90))]}
+        if name in WRITE_TOOLS:
+            raise ToolError(f"{name} needs the user's confirmation and cannot run here")
         raise ToolError(f"unknown tool {name!r}")
     except ToolError as e:
         return {"error": str(e)}

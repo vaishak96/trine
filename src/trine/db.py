@@ -40,6 +40,35 @@ CREATE TABLE IF NOT EXISTS goals (
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS memory (
+    id INTEGER PRIMARY KEY,
+    text TEXT NOT NULL,               -- a short note the user confirmed
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reminders (
+    id INTEGER PRIMARY KEY,
+    text TEXT NOT NULL,
+    due_at TEXT NOT NULL,             -- local wall time, 'YYYY-MM-DD HH:MM'
+    repeat TEXT NOT NULL DEFAULT '' CHECK (repeat IN ('','daily','weekly')),
+    state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','fired','done')),
+    last_fired TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sent_mail (
+    id INTEGER PRIMARY KEY,
+    to_addr TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    status TEXT NOT NULL,             -- sent | failed
+    detail TEXT NOT NULL DEFAULT '',
+    sent_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit (    -- every action the agent asked to take, and the answer
+    id INTEGER PRIMARY KEY,
+    at TEXT NOT NULL,
+    kind TEXT NOT NULL,               -- log_entry | remember | remind | email | mcp
+    summary TEXT NOT NULL,
+    outcome TEXT NOT NULL             -- approved | declined | allowlisted | sent | failed
+);
 """
 
 
@@ -105,6 +134,86 @@ class DB:
             (key, value),
         )
         self.conn.commit()
+
+    # ---- memory (short user-confirmed notes) ---------------------------------
+    def add_memory(self, text: str) -> int:
+        cur = self.conn.execute("INSERT INTO memory(text, created_at) VALUES(?,?)",
+                                (text, _now()))
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def memories(self, limit: int = 20) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT id, text, created_at FROM memory ORDER BY id DESC LIMIT ?", (limit,))
+        return [dict(r) for r in rows]
+
+    def delete_memory(self, memory_id: int) -> bool:
+        cur = self.conn.execute("DELETE FROM memory WHERE id=?", (memory_id,))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def search_memory(self, query: str, limit: int = 10) -> list[dict]:
+        words = [w for w in query.lower().split() if w][:6]
+        rows = self.conn.execute("SELECT id, text, created_at FROM memory ORDER BY id DESC")
+        hits = [dict(r) for r in rows
+                if not words or any(w in r["text"].lower() for w in words)]
+        return hits[:limit]
+
+    # ---- reminders ------------------------------------------------------------
+    def add_reminder(self, text: str, due_at: str, repeat: str = "") -> int:
+        cur = self.conn.execute(
+            "INSERT INTO reminders(text, due_at, repeat, created_at) VALUES(?,?,?,?)",
+            (text, due_at, repeat, _now()))
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def reminders(self, states: Sequence[str] = ("pending", "fired")) -> list[dict]:
+        q = ",".join("?" * len(states))
+        rows = self.conn.execute(
+            f"SELECT * FROM reminders WHERE state IN ({q}) ORDER BY due_at, id", tuple(states))
+        return [dict(r) for r in rows]
+
+    def update_reminder(self, rid: int, **fields: str) -> bool:
+        allowed = {"due_at", "state", "last_fired"}
+        if not fields or not set(fields) <= allowed:
+            raise ValueError("bad reminder fields")
+        sets = ",".join(f"{k}=?" for k in fields)
+        cur = self.conn.execute(f"UPDATE reminders SET {sets} WHERE id=?",  # noqa: S608
+                                (*fields.values(), rid))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    def delete_reminder(self, rid: int) -> bool:
+        cur = self.conn.execute("DELETE FROM reminders WHERE id=?", (rid,))
+        self.conn.commit()
+        return cur.rowcount > 0
+
+    # ---- sent mail and audit log ------------------------------------------------
+    def add_sent(self, to_addr: str, subject: str, status: str, detail: str = "",
+                 when: str | None = None) -> int:
+        cur = self.conn.execute(
+            "INSERT INTO sent_mail(to_addr, subject, status, detail, sent_at) VALUES(?,?,?,?,?)",
+            (to_addr, subject[:200], status, detail[:200], when or _now()))
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def sent_since(self, since_iso: str) -> int:
+        r = self.conn.execute(
+            "SELECT COUNT(*) FROM sent_mail WHERE status='sent' AND sent_at>=?", (since_iso,))
+        return int(r.fetchone()[0])
+
+    def sent_mail(self, limit: int = 20) -> list[dict]:
+        rows = self.conn.execute("SELECT * FROM sent_mail ORDER BY id DESC LIMIT ?", (limit,))
+        return [dict(r) for r in rows]
+
+    def add_audit(self, kind: str, summary: str, outcome: str) -> None:
+        self.conn.execute("INSERT INTO audit(at, kind, summary, outcome) VALUES(?,?,?,?)",
+                          (_now(), kind, summary[:300], outcome))
+        self.conn.commit()
+
+    def audit(self, limit: int = 20) -> list[dict]:
+        rows = self.conn.execute("SELECT * FROM audit ORDER BY id DESC LIMIT ?", (limit,))
+        return [dict(r) for r in rows]
 
     # ---- entries ----------------------------------------------------------
     def add_entry(

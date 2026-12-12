@@ -117,3 +117,92 @@ def test_no_secret_in_db_or_errors(home, capsys, monkeypatch):
     monkeypatch.setenv("TRINE_API_KEY", "sk-topsecretvalue")
     run("log", "skill", "python", "10m")
     assert b"topsecretvalue" not in (home / "trine.db").read_bytes()
+
+
+# ---- v0.2: providers, MCP, reminders, memory, approvals ---------------------------------
+FAKE_MCP = str(__import__("pathlib").Path(__file__).with_name("fake_mcp_server.py"))
+
+
+def write_config(home, **cfg):
+    (home / "config.json").write_text(json.dumps(cfg))
+
+
+def test_providers_command_lists_without_keys(capsys, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-hidden-1234")
+    assert run("providers") == 0
+    out = capsys.readouterr().out
+    assert "ollama" in out and "groq" in out and "leaves this device" in out
+    assert "gsk-hidden" not in out and "api.openai.com" not in out  # unkeyed hosted: hidden
+
+
+def test_chat_unknown_provider_is_a_clean_error(capsys):
+    assert run("chat", "hi", "--provider", "nope") == 2
+    assert "unknown provider" in capsys.readouterr().err
+
+
+def test_mcp_list_without_config_and_with_fake_server(capsys, home):
+    assert run("mcp", "list") == 0 and "no MCP servers configured" in capsys.readouterr().out
+    write_config(home, mcpServers={"fake": {"command": __import__("sys").executable,
+                                            "args": [FAKE_MCP]},
+                                   "broken": {"command": "/no/such/binary"}},
+                 mcpAllow=["fake__echo"])
+    assert run("mcp", "list") == 1  # one server failed
+    out = capsys.readouterr().out
+    assert "fake: 3 tools" in out and "fake__echo  allowlisted" in out
+    assert "fake__env  asks each time" in out and "broken: FAILED" in out
+
+
+def test_chat_one_shot_denies_mcp_without_a_terminal(capsys, home, tmp_path):
+    import sys
+
+    log = tmp_path / "calls.jsonl"
+    write_config(home, mcpServers={"fake": {"command": sys.executable, "args": [FAKE_MCP],
+                                            "env": {"FAKE_MCP_LOG": str(log)}}})
+    from conftest import tool_call
+
+    llm = FakeLLM([{"content": "", "tool_calls": [tool_call("fake__echo", {"text": "hi"})]},
+                   {"content": "could not run it"}])
+    assert run("chat", "use echo", client=llm) == 0
+    assert "could not run it" in capsys.readouterr().out
+    assert not log.exists()  # pytest has no TTY, so the y/N prompt answered no
+
+
+def test_chat_cli_approval_prompt_yes_and_no(capsys, monkeypatch):
+    from conftest import tool_call
+
+    tc = tool_call("log_entry", {"area": "health", "kind": "sleep", "value": "7h"})
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("sys.stderr.isatty", lambda: True, raising=False)
+    for answer, expect in (("n", 0), ("y", 1)):
+        monkeypatch.setattr("builtins.input", lambda prompt="", a=answer: a)
+        run("chat", "i slept 7h", client=FakeLLM([{"content": "", "tool_calls": [tc]},
+                                                   {"content": "done"}]))
+        capsys.readouterr()
+        run("show", "--days", "1")
+        got = capsys.readouterr().out.count("health/sleep")
+        assert got == expect  # 'n' left nothing; 'y' wrote the one entry
+        if expect:
+            break
+
+
+def test_remind_commands(capsys):
+    assert run("remind", "add", "call mom", "--at", "2999-01-01 18:00", "--repeat", "daily") == 0
+    assert "repeats daily" in capsys.readouterr().out
+    assert run("remind", "add", "x", "--at", "2000-01-01 00:00") == 2
+    assert "in the past" in capsys.readouterr().err
+    assert run("remind", "list") == 0 and "call mom" in capsys.readouterr().out
+    assert run("remind", "run", "--quiet") == 0  # nothing due
+    assert run("remind", "rm", "1") == 0 and run("remind", "rm", "1") == 1
+
+
+def test_memory_and_audit_commands(capsys):
+    from trine.config import db_path
+    from trine.db import DB
+
+    d = DB(db_path())
+    d.add_memory("my doctor is Dr. Rao")
+    d.add_audit("remember", "Remember: x", "approved")
+    d.close()
+    assert run("memory", "list") == 0 and "Dr. Rao" in capsys.readouterr().out
+    assert run("audit") == 0 and "remember" in capsys.readouterr().out
+    assert run("memory", "rm", "1") == 0 and run("memory", "rm", "1") == 1
