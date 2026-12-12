@@ -13,7 +13,9 @@ boundary matters more than the plumbing.
       "env": {}, "timeout": 60}},
    "mcpAllow": ["files__read_text_file", "files__list_directory"]}
   ```
-  Unknown keys are ignored; entries without `command` are reported, not started.
+  Optional `"tools": [...]` per server exposes only the named tools (fewer tools means
+  less attack surface and works better with small local models, which get confused by
+  16 tools). Unknown keys are ignored; entries without `command` are reported, not started.
 - Client: stdlib `subprocess.Popen` with pipes, one JSON object per line (spec 2025-06-18
   stdio), a reader thread, request ids, per-request timeout. Handshake: `initialize`
   (protocolVersion `2025-06-18`, capabilities `{}`, clientInfo trine), then

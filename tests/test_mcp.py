@@ -144,3 +144,10 @@ def test_oversized_arguments_refused_without_calling_server(tmp_path):
 
 def test_json_config_roundtrip():
     assert json.loads(json.dumps(conf()))["command"] == sys.executable
+
+
+def test_tools_include_list_hides_the_rest(server):
+    s = server()
+    s.conf["tools"] = ["echo"]
+    s.start()
+    assert [t.name for t in s.tools] == ["echo"]

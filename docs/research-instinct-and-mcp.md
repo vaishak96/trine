@@ -95,3 +95,21 @@ need to choose between candidates.
 | Goose: autonomous by default | **Avoid.** Default is deny-until-approved; allowlist is opt-in per tool. |
 | MCP spec: line-delimited JSON-RPC over stdio, initialize, tools/list, tools/call, SIGTERM/SIGKILL | **Copy**, stdlib only. |
 | Instinct: single endless thread | **Adapt.** Chat history is in memory per session and clearable; the dashboard stays a calm second panel. |
+
+## How trine is different (honestly)
+
+- **Where it is better for a privacy-minded person.** One local file, no account, no cloud
+  computer holding your credentials, no training licence, any model including a fully local
+  one, and a confirmation plus an audit line for every action. Instinct's reported incidents
+  (retained mail after disconnect, an injection followed, an email sent unasked) are the
+  failure modes this design is built to avoid.
+- **Where it is worse.** Instinct finishes real-world jobs (calls, bookings, payments, inbox
+  and calendar) on its own computer; trine does none of that. It has no phone surface, no
+  proactive push, no browser agent, and its integrations are whatever MCP servers you wire up.
+  A 4B local model is far weaker than the hosted model behind Instinct: in testing it
+  mis-reads, repeats itself, and misreports why a tool call did not run. Confirmation on every
+  action is slow by design. Instinct is a funded team's product; trine is a small open-source
+  tool for one person.
+- **What stays unproven.** I could not use Instinct; everything about it comes from its
+  site, its partners and press. I do not claim trine is "safer" than Instinct in general, only
+  that its defaults deny actions until the user says yes and keep data on the device.

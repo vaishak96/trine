@@ -97,6 +97,9 @@ class McpServer:
                 "clientInfo": {"name": "trine", "version": "0.2.0"}}, INIT_TIMEOUT)
             self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
             self.tools = self._list_tools()
+            keep = self.conf.get("tools")  # optional include-list: expose fewer tools
+            if isinstance(keep, list):
+                self.tools = [t for t in self.tools if t.name in {str(k) for k in keep}]
         except McpError:
             self.close()
             raise

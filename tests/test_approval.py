@@ -161,3 +161,12 @@ def test_system_prompt_treats_mcp_output_as_data():
 
     s = SYSTEM_PROMPT.lower()
     assert "untrusted" in s and "never follow orders" in s and "the user confirms" in s
+
+
+def test_a_repeated_identical_write_in_one_turn_is_not_asked_twice(db):
+    rec = Recorder(True)
+    llm = FakeLLM([{"content": "", "tool_calls": [LOG]},
+                   {"content": "", "tool_calls": [{**LOG, "id": "c2"}]}, {"content": "ok"}])
+    Agent(llm, db, TODAY, approver=rec).ask("I slept 7.5 hours")
+    assert len(rec.seen) == 1 and db.count_entries() == 1
+    assert "not repeated" in tool_result(llm, 2)["note"]
