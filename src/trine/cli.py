@@ -8,12 +8,13 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import __version__, stats
+from .actions import add_goal, log_entry
 from .agent import DISCLAIMER, Agent
 from .config import Config, config_path, db_path, load_config
 from .csvio import import_expenses, import_fitness
 from .db import DB
 from .llm import LLMClient, LLMError, OpenAICompatClient
-from .parsing import AREAS, ParseError, canonical_value, clean_word, parse_date
+from .parsing import AREAS, ParseError, parse_date
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -74,6 +75,10 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("chat", help="chat with the agent (history is not saved)")
     s.add_argument("message", nargs="?", help="one-shot question instead of an interactive session")
 
+    s = sub.add_parser("ui", help="open the local dashboard in your browser")
+    s.add_argument("--port", type=int, default=8765)
+    s.add_argument("--no-open", action="store_true", help="do not open a browser window")
+
     sub.add_parser("config", help="show effective configuration and file locations")
     sub.add_parser("disclaimer", help="print the safety disclaimer")
     return p
@@ -111,6 +116,12 @@ def main(argv: list[str] | None = None, client: LLMClient | None = None) -> int:
             print(f"{k:<12}: {v}")
         return 0
 
+    if args.cmd == "ui":
+        from .server import serve
+
+        return serve(cfg, args.port, open_browser=not args.no_open, client=client,
+                     today=today if args.today else None)
+
     db = DB(db_path())
     try:
         _first_run_notice(db)
@@ -125,15 +136,11 @@ def main(argv: list[str] | None = None, client: LLMClient | None = None) -> int:
 def _dispatch(args, db: DB, cfg: Config, today: date, client: LLMClient | None) -> int:
     cmd = args.cmd
     if cmd == "log":
-        area, kind = args.area, clean_word(args.kind, "kind")
-        value, unit = canonical_value(area, kind, args.value)
-        cat = clean_word(args.category, "category") if args.category else ""
-        if cat and area != "wealth":
-            raise ParseError("a category is only used for wealth entries; use --note instead")
-        day = parse_date(args.on, today)
-        eid = db.add_entry(day, area, kind, value, unit, cat, args.note[:200])
-        print(f"logged #{eid}: {day} {area}/{kind}{'/' + cat if cat else ''} "
-              f"{value:g}{' ' + unit if unit else ''}")
+        r = log_entry(db, args.area, args.kind, args.value, args.category, args.on,
+                      args.note, today)
+        cat, unit = r["category"], r["unit"]
+        print(f"logged #{r['id']}: {r['day']} {r['area']}/{r['kind']}{'/' + cat if cat else ''} "
+              f"{r['value']:g}{' ' + unit if unit else ''}")
         return 0
     if cmd == "rm":
         ok = db.delete_entry(args.id)
@@ -204,15 +211,12 @@ def _run_llm(fn, db: DB, today: date) -> int:
 
 def _goal(args, db: DB, today: date) -> int:
     if args.goal_cmd == "add":
-        kind = clean_word(args.kind, "kind")
-        target, unit = canonical_value(args.area, kind, args.target)
-        direction = "at_most" if (args.at_most or (
-            args.area == "wealth" and kind == "spend" and not args.at_least)) else "at_least"
-        cat = clean_word(args.category, "category") if args.category else ""
-        gid = db.add_goal(args.area, kind, target, unit, args.period, direction, cat,
-                          args.title[:80])
-        print(f"goal #{gid} added: {args.area}/{kind} {direction.replace('_', ' ')} "
-              f"{target:g}{' ' + unit if unit else ''} per {args.period}")
+        direction = "at_most" if args.at_most else "at_least" if args.at_least else None
+        g = add_goal(db, args.area, args.kind, args.target, args.period, direction,
+                     args.category, args.title)
+        print(f"goal #{g['id']} added: {g['area']}/{g['kind']} "
+              f"{g['direction'].replace('_', ' ')} "
+              f"{g['target']:g}{' ' + g['unit'] if g['unit'] else ''} per {g['period']}")
         return 0
     if args.goal_cmd == "list":
         goals = db.goals()

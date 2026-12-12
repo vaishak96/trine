@@ -63,3 +63,15 @@ def test_clean_helpers():
     assert clean_word(" Python ", "kind") == "python"
     with pytest.raises(ParseError):
         clean_word("'; DROP TABLE", "kind")
+
+
+def test_parse_quick():
+    from trine.actions import parse_quick
+
+    assert parse_quick("sleep 7.5h") == ("health", "sleep", "7.5h", "")
+    assert parse_quick("spend 450 food") == ("wealth", "spend", "450", "food")
+    assert parse_quick("python 1h 30m") == ("skill", "python", "1h30m", "")
+    assert parse_quick("health mood 4") == ("health", "mood", "4", "")
+    assert parse_quick("guitar 20m", "skill")[0] == "skill"
+    with pytest.raises(ParseError):
+        parse_quick("sleep")

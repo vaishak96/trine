@@ -139,6 +139,28 @@ Next step: Log your food spending for the next 24 hours.
 version.) If the endpoint is unreachable, `checkin`/`review`/`chat` print the error and the
 local digest, and exit with status 3. `trine checkin --offline` skips the model entirely.
 
+## Dashboard
+
+Prefer a page to a terminal? `trine ui` starts a local dashboard and opens your browser:
+
+```text
+$ trine ui [--port 8765] [--no-open]
+```
+
+![trine dashboard](docs/dashboard.png)
+
+It has a quick-log box (`sleep 7.5h`, `spend 450 food`, `python 45m`, with Auto/Health/Wealth/Skill
+chips), recent entries with delete, goals with progress and an add-goal form, 7/30-day charts,
+the deterministic pattern notes, a chat panel (the same agent as `trine chat`, plus Check-in and
+Weekly review buttons) and CSV import. If the model is unreachable it shows the error and the
+local digest. It uses only the Python standard library and talks only to your own database and
+your configured model endpoint.
+
+Safety: it binds to `127.0.0.1` only, rejects requests whose `Host` or `Origin` is not
+`127.0.0.1:<port>` / `localhost:<port>`, accepts changes only as JSON `POST`, caps request size,
+renders all text escaped, and never sends your API key to the browser. Chat history stays in
+server memory and is never written to disk. Do not expose the port with a tunnel or proxy.
+
 ## How the agent works
 
 - **Deterministic core** (`stats.py`): goal progress, per-metric aggregates, week-over-week
