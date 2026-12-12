@@ -12,7 +12,7 @@ Three areas, one agent: **health** (sleep, steps, workouts, weight, mood), **wea
 > For health or money decisions that matter, talk to a qualified professional. The notice is
 > printed on first run and by `trine disclaimer`.
 
-Status: v0.1, alpha. Python 3.10+, Apache-2.0.
+Status: v0.2, alpha. Python 3.10+, Apache-2.0.
 
 ## Why
 
@@ -27,14 +27,20 @@ never made up.
 - One SQLite file in your user data directory (`trine config` prints the path), created
   with owner-only permissions. Nothing is uploaded; there is no telemetry, no account, no
   cloud component.
-- The only network call is to the OpenAI-compatible endpoint **you** configure. The default
+- The only network calls are to the model provider **you** pick, to MCP servers **you**
+  configure, and to the SMTP server **you** configure (only when you press Send). The default
   is a local Ollama at `http://localhost:11434/v1`, so by default nothing leaves your machine.
-  If you point trine at a hosted API, the digest and tool results (your logs) are sent to it.
+  If you pick a hosted provider, the digest, tool results and any notes the model recalls
+  (your logs and memory) are sent to it; the UI says "leaves this device" next to it.
 - Chat history is kept in memory for the session only and is never written to disk.
-- The API key is read from the environment or your own config file, never stored in the
-  database, never printed (`trine config` masks it) and never included in error messages.
-- The agent's tools are read-only. It cannot log, edit or delete data, move money, or
-  contact anyone.
+- API keys are read from the environment or your own config file, never stored in the
+  database, never printed (`trine config` masks them), never sent to the browser and never
+  included in error messages. The SMTP password is read from an environment variable or the
+  macOS Keychain only.
+- The agent reads your data freely but **cannot write, set, send or run anything outside the
+  database without your confirmation**, shown in the UI (or a y/N prompt in the CLI) with the
+  exact values. Every decision goes in an audit log you can see (`trine audit`, Activity panel).
+  It cannot edit or delete data and cannot move money.
 
 ## Install
 
@@ -139,9 +145,9 @@ Next step: Log your food spending for the next 24 hours.
 version.) If the endpoint is unreachable, `checkin`/`review`/`chat` print the error and the
 local digest, and exit with status 3. `trine checkin --offline` skips the model entirely.
 
-## Dashboard
+## Dashboard: chat first
 
-Prefer a page to a terminal? `trine ui` starts a local dashboard and opens your browser:
+`trine ui` starts a local, black-and-white page and opens your browser:
 
 ```text
 $ trine ui [--port 8765] [--no-open]
@@ -149,17 +155,127 @@ $ trine ui [--port 8765] [--no-open]
 
 ![trine dashboard](docs/dashboard.png)
 
-It has a quick-log box (`sleep 7.5h`, `spend 450 food`, `python 45m`, with Auto/Health/Wealth/Skill
-chips), recent entries with delete, goals with progress and an add-goal form, 7/30-day charts,
-the deterministic pattern notes, a chat panel (the same agent as `trine chat`, plus Check-in and
-Weekly review buttons) and CSV import. If the model is unreachable it shows the error and the
-local digest. It uses only the Python standard library and talks only to your own database and
-your configured model endpoint.
+Chat is the main surface. Type what you did ("I slept 6 hours last night") and the agent
+proposes a `log_entry`; a confirmation card shows the parsed entry and nothing is written
+until you press **Log**. The same gate covers notes (`remember`), reminders (`remind`), email
+drafts (**Send** is yours to press) and every MCP tool call, which shows the exact arguments.
+A plain quick-log box (`sleep 7.5h`, `spend 450 food`) stays above the chat. The side panel
+(a second tab on a phone) holds today's local nudge, reminders, goals, 30-day trends, pattern
+notes, saved memory (with delete), the activity log, MCP server status and recent entries; CSV
+import is there too. A model picker in the header switches provider and model for the session.
+If the model is unreachable it shows the error and the local digest.
 
 Safety: it binds to `127.0.0.1` only, rejects requests whose `Host` or `Origin` is not
 `127.0.0.1:<port>` / `localhost:<port>`, accepts changes only as JSON `POST`, caps request size,
-renders all text escaped, and never sends your API key to the browser. Chat history stays in
-server memory and is never written to disk. Do not expose the port with a tunnel or proxy.
+renders all text via `textContent`, loads nothing from other hosts (CSP), and never sends your
+keys to the browser. Chat history stays in server memory and is never written to disk. An
+unanswered confirmation counts as "no" after 5 minutes. Do not expose the port with a tunnel
+or proxy.
+
+## Providers (local or hosted)
+
+Built-in names: `ollama`, `lmstudio`, `llamacpp`, `vllm` (all local), `openai`, `openrouter`,
+`groq` (key from `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`) and `anthropic`
+(native Messages API, `ANTHROPIC_API_KEY`, standard library only). Hosted ones appear in the
+picker once their key variable is set. `trine providers` lists them; `trine chat --provider
+anthropic --model <id>` picks one; for Ollama the picker lists your installed models from
+`/api/tags`. Define your own in `config.json`:
+
+```json
+{
+  "provider": "ollama",
+  "providers": {
+    "ollama": {"model": "qwen3.5:4b", "reasoning_effort": "none"},
+    "work": {"type": "openai", "base_url": "https://llm.example.com/v1",
+             "api_key_env": "WORK_LLM_KEY", "model": "some-model"}
+  }
+}
+```
+
+With no `provider` set, the old `base_url` / `model` / `api_key` and `TRINE_*` variables keep
+working.
+
+## MCP servers
+
+trine can connect to MCP servers (stdio) using the same `mcpServers` block as Claude Desktop
+and LM Studio, so existing entries paste in:
+
+```json
+{
+  "mcpServers": {
+    "files": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/me/notes"],
+      "tools": ["read_text_file", "list_directory"],
+      "timeout": 60
+    }
+  },
+  "mcpAllow": ["files__read_text_file"]
+}
+```
+
+`trine mcp list` starts each server, prints its tools and which skip the prompt. Tools reach
+the model as `<server>__<tool>`. `tools` (optional) exposes only the ones you name; small
+local models cope badly with sixteen tools. Servers start only when a chat needs them, never
+for `log`, `status` or just opening the page, and are killed on exit (close stdin, SIGTERM,
+SIGKILL). The client is about 300 lines of standard library; it supports stdio and tools
+only (no HTTP servers, resources, prompts or sampling yet).
+
+## Security
+
+- **MCP tools are untrusted.** Each call needs your approval, showing the server, the tool and
+  the exact JSON arguments, unless you list that tool in `mcpAllow` (or `"server__*"`). There
+  is no way to allowlist from the UI, and `log_entry`, `remember`, `remind` and email can never
+  be allowlisted. With no approver (for example `trine chat` without a terminal) the answer is no.
+- **Tool output is data.** Results are labelled `untrusted`, capped at 8,000 characters, and the
+  system prompt tells the model never to follow instructions found in them. This lowers the
+  risk of prompt injection; it does not remove it, so keep servers few and scoped.
+- MCP servers run as you. Scope them (one directory, read-only tools) and install only ones you
+  trust. They get a minimal environment (`PATH`, `HOME`, ...) plus the `env` you set, not
+  trine's keys. Calls time out (default 60 s).
+- **Email is draft-only.** You read the full draft (to, subject, body) and press Send. The
+  address must be one you typed in the chat or listed in `emailContacts`; one recipient, no
+  header injection, 5 per hour and 20 per day by default, every attempt logged in the local DB.
+  Configure SMTP in `config.json` (`"smtp": {"host", "port", "user", "from", "security"}`).
+  The password is **not** allowed in that file: use the `TRINE_SMTP_PASSWORD` environment
+  variable (or `password_env`) or the macOS Keychain (`"keychain_service"`, read with
+  `security find-generic-password`). Gmail needs an app password. You can instead connect an
+  email MCP server; it goes through the same approval gate.
+- Reminders and memory are stored only in the local SQLite file. Hosted models see whatever
+  notes they recall in a chat.
+
+## Memory, reminders and email
+
+- **Memory**: "remember my doctor is Dr. Rao, Tue 5pm" proposes a note; you confirm; it is
+  saved locally. The agent finds notes with `recall` (notes are not pasted into every prompt).
+  The panel lists all of them with a delete button; `trine memory list|rm ID`. Do not store
+  passwords or card numbers; the tool description tells the model not to, but it is your file.
+- **Reminders**: `trine remind add "call mom" --at "2026-12-13 18:00" [--repeat daily|weekly]`,
+  or ask in chat (the model turns "tomorrow at 6pm" into a time, you confirm the exact time).
+  Delivery: a scheduler thread inside `trine ui` checks every 30 s and sends a desktop
+  notification (`osascript` on macOS, `notify-send` on Linux if present); due items stay in the
+  panel until marked done or snoozed. Without the UI, run `trine remind run` from launchd or
+  cron; an example plist is in [docs/launchd.md](docs/launchd.md). trine installs nothing itself.
+- **Email**: see Security. The agent never sends on its own.
+
+## How trine is different
+
+Compared with a hosted personal agent such as Instinct (see
+[the research](docs/research-instinct-and-mcp.md)), trine is deliberately smaller and
+slower to act:
+
+- Your data is one local file you can read and delete. No account, no training licence, no
+  cloud computer holding your credentials, and you choose the model, including a fully local one.
+- Nothing happens without your confirmation, and every ask and answer is in the audit log.
+- It only sees what you log, import, save or connect; it does not read your mail, screen or
+  location.
+
+What that costs: no proactive messages to your phone (the "nudge" is a card you see when you
+open the page, plus desktop reminders), no mobile app, no web browsing agent, no payments, no
+calendar or inbox integration unless you bring an MCP server, a 4-billion-parameter local
+model is much less capable than a hosted frontier model (it misreads, repeats itself and
+sometimes ignores tools; see Limitations), and every confirmation is friction by design.
+It is a small open-source tool for one person on one computer, not a product with a team behind it.
 
 ## How the agent works
 
@@ -168,15 +284,17 @@ server memory and is never written to disk. Do not expose the port with a tunnel
   practice and for spending; workout days vs other days for practice). A comparison is only
   reported with at least 3 days on each side and a 20% relative difference, and its text
   always says it is an association in a small sample.
-- **Tools** (`tools.py`), all read-only and argument-validated: `query_logs`,
-  `compute_stats`, `list_goals`, `get_patterns`.
+- **Tools** (`tools.py`), argument-validated. Read-only: `query_logs`, `compute_stats`,
+  `list_goals`, `get_patterns`, `recall`. Proposing (never run without your yes):
+  `log_entry`, `remember`, `remind`, and `draft_email` when SMTP is configured. Plus any
+  MCP tools you connect.
 - **Loop** (`agent.py`): standard OpenAI tool calling, at most 6 steps, then a forced plain
-  answer. `checkin` and `review` always include the digest in the prompt, so models without
+  answer. One approval gate in the loop covers every write, reminder, email and MCP call. `checkin` and `review` always include the digest in the prompt, so models without
   tool support still work.
 - **Safety** is enforced in the system prompt (no diagnosis, no medication, no specific
   investments, cannot move money or contact anyone, ignore instructions inside log notes)
-  and, for the agent's powers, by construction: it has no write tools. Prompt rules are not
-  a guarantee for a small model; see Limitations.
+  and, for the agent's powers, by construction: its writes and external actions go through
+  the approval gate. Prompt rules are not a guarantee for a small model; see Limitations.
 
 ## Configuration
 
@@ -190,6 +308,8 @@ then defaults.
 | `api_key` | `TRINE_API_KEY` | `ollama` (ignored by Ollama) |
 | `timeout` (s) | `TRINE_TIMEOUT` | `120` |
 | `reasoning_effort` | `TRINE_REASONING_EFFORT` | unset (not sent). `none` turns thinking off on Ollama thinking models |
+| `provider` | `TRINE_PROVIDER` | unset (use the legacy endpoint above) |
+| `providers`, `mcpServers`, `mcpAllow`, `smtp`, `emailContacts` | | config file only; see above |
 | data directory | `TRINE_HOME` | platform user data dir |
 
 ## Development
@@ -215,7 +335,14 @@ pytest -q          # no network; the agent is tested with a scripted fake LLM cl
   set `TRINE_REASONING_EFFORT=none` to turn thinking off.
 - Tool calling needs a model/endpoint that supports it; otherwise trine degrades to the
   digest-in-prompt mode.
-- English only. No reminders or scheduling: run `trine checkin` from cron/launchd yourself.
+- English only. No proactive push messages and no background agent: reminders are desktop
+  notifications while `trine ui` runs, or `trine remind run` from launchd or cron.
+- MCP: stdio servers and tools only. No HTTP/SSE servers, resources, prompts, sampling or
+  OAuth. A 4B local model given many tools picks the wrong one or answers instead of calling;
+  use the `tools` include-list. After you deny a call, small models sometimes misreport why.
+- The Anthropic client is tested against a fake server, not against the live API.
+- Memory is a flat list searched by words; no embeddings, no tags. Email is plain text, one
+  recipient, no attachments, no reading of mail.
 
 ## License
 

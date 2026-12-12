@@ -4,419 +4,355 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>trine dashboard</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23010828'/%3E%3Cpath d='M50 18 82 76H18z' fill='none' stroke='%236FFF00' stroke-width='9' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23fff'/%3E%3Cpath d='M50 18 82 76H18z' fill='none' stroke='%23000' stroke-width='8' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#010828;--cream:#EFF4FF;--neon:#6FFF00;--dim:rgba(239,244,255,.62);--line:rgba(239,244,255,.16);
-  --bad:#ff7a7a;--grot:'Anton',Impact,'Arial Narrow',sans-serif;
+:root{--fg:#111;--mute:#666;--line:#e5e5e5;--bg:#fff;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:radial-gradient(1200px 600px at 80% -10%,rgba(111,255,0,.07),transparent 60%),var(--bg);
-  color:var(--cream);font-family:var(--mono);font-size:14px;line-height:1.5;min-height:100vh;
-  display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
-.wrap{width:100%;max-width:1280px;margin:0 auto;padding:0 clamp(14px,3vw,40px)}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:22px 0 8px}
-.logo{font-family:var(--grot);text-transform:uppercase;font-size:26px;letter-spacing:.04em}
-.logo b{color:var(--neon);font-weight:400}
-.meta{color:var(--dim);font-size:12px}
-.meta code{color:var(--cream);background:rgba(255,255,255,.07);padding:2px 7px;border-radius:99px}
-h2{font-family:var(--grot);text-transform:uppercase;font-weight:400;font-size:20px;letter-spacing:.03em;margin-bottom:12px}
-h2 small{font-family:var(--mono);font-size:11px;color:var(--dim);text-transform:none;letter-spacing:0;margin-left:8px}
-.card{background:rgba(255,255,255,.03);border-radius:20px;padding:20px;position:relative;
-  box-shadow:inset 0 1px 1px rgba(255,255,255,.1);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
-.card::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;
-  background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.1) 25%,rgba(255,255,255,0) 45%,rgba(255,255,255,0) 60%,rgba(255,255,255,.12) 85%,rgba(255,255,255,.35));
-  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-main{display:grid;grid-template-columns:repeat(12,1fr);gap:16px;padding:12px 0 28px;flex:1}
-.c12{grid-column:span 12}.c8{grid-column:span 8}.c7{grid-column:span 7}.c6{grid-column:span 6}.c5{grid-column:span 5}.c4{grid-column:span 4}
-@media(max-width:900px){.c8,.c7,.c6,.c5,.c4{grid-column:span 12}}
-label{display:block;font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
-input,select,textarea,button{font:inherit;color:inherit}
-input,select,textarea{width:100%;background:rgba(1,8,40,.7);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px}
-textarea{resize:vertical;min-height:60px}
-input::placeholder,textarea::placeholder{color:rgba(239,244,255,.38)}
-:focus-visible{outline:2px solid var(--neon);outline-offset:2px}
-button{cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:99px;padding:9px 18px;min-height:44px;transition:background .15s}
-button:hover{background:rgba(255,255,255,.12)}
-button.primary{background:var(--neon);color:var(--bg);border-color:var(--neon);font-weight:700}
-button.primary:hover{background:#8bff3a}
-button:disabled{opacity:.5;cursor:wait}
-button.x{min-height:32px;padding:2px 11px;font-size:12px;color:var(--dim)}
-button.x:hover{color:var(--bad);border-color:var(--bad)}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
-.row>.grow{flex:1 1 220px}
-.chips{display:flex;gap:6px;flex-wrap:wrap;border:0}
-.chips legend{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
-.chip{position:relative}
-.chip input{position:absolute;opacity:0;width:100%;height:100%;inset:0;min-height:0;cursor:pointer}
-.chip span{display:inline-block;padding:9px 16px;border:1px solid var(--line);border-radius:99px;min-height:44px;line-height:24px}
-.chip input:checked+span{background:var(--neon);color:var(--bg);border-color:var(--neon);font-weight:700}
-.chip input:focus-visible+span{outline:2px solid var(--neon);outline-offset:2px}
-.msg{min-height:20px;margin-top:8px;font-size:13px}
-.msg.err{color:var(--bad)}.msg.ok{color:var(--neon)}
-.hint{color:var(--dim);font-size:12px;margin-top:6px}
-.empty{color:var(--dim);padding:8px 0}
-ul.plain{list-style:none}
-.entry{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-.entry:first-child{border-top:0}
-.entry .d{color:var(--dim);width:84px;flex:none;font-size:12px}
-.entry .t{flex:1;min-width:0;overflow-wrap:anywhere}
-.entry .t i{color:var(--dim);font-style:normal}
-.tag{font-size:10px;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:99px;border:1px solid var(--line);margin-right:6px}
-.tag.health{color:#7fe3ff}.tag.wealth{color:#ffd166}.tag.skill{color:var(--neon)}
-.goal{padding:10px 0;border-top:1px solid var(--line)}
-.goal:first-child{border-top:0}
-.goal .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.bar{height:8px;background:rgba(255,255,255,.1);border-radius:99px;margin:8px 0 4px;overflow:hidden}
-.bar>div{height:100%;border-radius:99px;background:var(--neon)}
-.bar.off>div{background:var(--bad)}
-.state{font-size:11px;text-transform:uppercase;letter-spacing:.08em}
-.state.on{color:var(--neon)}.state.off{color:var(--bad)}.state.none{color:var(--dim)}
-details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
-summary{cursor:pointer;color:var(--dim)}
-.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}
-.seg{display:inline-flex;gap:4px;margin-left:auto}
-.seg button{min-height:32px;padding:2px 14px;font-size:12px}
-.seg button[aria-pressed=true]{background:var(--cream);color:var(--bg)}
-.charts{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-@media(max-width:700px){.charts{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
-.chart h3{font-size:12px;color:var(--dim);font-weight:400;text-transform:uppercase;letter-spacing:.08em;display:flex;justify-content:space-between}
-.chart h3 b{color:var(--cream);font-weight:400}
-svg{width:100%;height:auto;display:block}
-svg text{fill:rgba(239,244,255,.55);font-family:var(--mono);font-size:10px}
-.note{padding:10px 12px;border-left:2px solid var(--neon);background:rgba(255,255,255,.03);border-radius:0 12px 12px 0;margin-bottom:10px}
-#chatlog{max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
-.bubble{padding:10px 14px;border-radius:16px;max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere}
-.bubble.me{align-self:flex-end;background:rgba(111,255,0,.14)}
-.bubble.bot{align-self:flex-start;background:rgba(255,255,255,.07)}
-.bubble.err{border:1px solid var(--bad)}
-.bubble pre{white-space:pre-wrap;margin-top:8px;color:var(--dim);font-size:12px}
-footer{border-top:1px solid var(--line);padding:16px 0 24px;color:var(--dim);font-size:12px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--font);display:flex;flex-direction:column;
+  -webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--fg)}
+button:disabled{opacity:.45;cursor:default}
+button.solid{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+button.link{border:0;padding:0;background:none;color:var(--mute);text-decoration:underline;font-size:13px}
+button.link:hover{color:var(--fg)}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-width:0}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
+header{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-weight:600;letter-spacing:.02em;font-size:17px}
+.sp{flex:1}
+.tag{color:var(--mute);font-size:12px}
+header select{max-width:200px;font-size:13px;padding:5px 8px}
+.tabs{display:none;gap:0}
+.tabs button{border-radius:0;border-width:0 0 2px 0;padding:6px 14px;border-color:transparent}
+.tabs button.on{border-color:var(--fg)}
+main{flex:1;display:grid;grid-template-columns:1fr 360px;min-height:0}
+#chatcol{display:flex;flex-direction:column;min-height:0;min-width:0}
+#panel{border-left:1px solid var(--line);overflow-y:auto;padding:4px 20px 40px}
+.inner{width:100%;max-width:720px;margin:0 auto;padding:0 20px}
+#quick{padding:12px 20px;border-bottom:1px solid var(--line)}
+#quick form{display:flex;gap:8px}
+#quick input{flex:1}
+.msg{min-height:1.3em;font-size:13px;color:var(--mute);margin-top:4px}
+#log{flex:1;overflow-y:auto;padding:16px 20px}
+#msgs{padding:0}
+.m{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.m.me{margin-left:auto;max-width:85%;border:1px solid var(--line);border-radius:10px;padding:8px 12px;width:fit-content}
+.m.sys,.m.err,.m.empty{color:var(--mute);font-size:13px}
+.confirm{border:1px solid var(--fg);border-radius:10px;padding:12px 14px;margin:0 0 14px}
+.confirm b{display:block;margin-bottom:6px;font-weight:600}
+.confirm pre{font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);
+  border-radius:6px;padding:8px;margin:6px 0 10px;max-height:240px;overflow:auto}
+.confirm .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.confirm .note{font-size:12px;color:var(--mute);margin-left:auto}
+#composer{border-top:1px solid var(--line);padding:12px 20px 14px}
+#composer form{display:flex;gap:8px}
+#composer input{flex:1;font-size:16px}
+#composer .links{display:flex;gap:16px;margin-top:8px}
+h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:600;margin:22px 0 8px}
+.item{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+.item:last-child{border-bottom:0}
+.item .t{flex:1;overflow-wrap:anywhere}
+.item .d,.d{color:var(--mute);font-size:12px;white-space:nowrap;font-weight:400;letter-spacing:0;text-transform:none}
+.x{border:0;padding:0 4px;color:var(--mute);background:none;font-size:16px;line-height:1}
+.x:hover{color:var(--fg)}
+.bar{height:2px;background:var(--line);margin-top:2px}
+.bar i{display:block;height:2px;background:var(--fg)}
+.spark{display:flex;align-items:center;gap:10px;padding:4px 0;font-size:13px}
+.spark span:first-child{width:64px;color:var(--mute)}
+.spark svg{flex:1;height:26px;width:100%}
+.warn{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-bottom:6px}
+.mute{color:var(--mute);font-size:13px}
+details{margin-top:6px}
+summary{cursor:pointer;color:var(--mute);font-size:13px}
+details form{display:grid;gap:6px;margin-top:8px}
+footer{border-top:1px solid var(--line);padding:8px 20px;font-size:12px;color:var(--mute)}
+@media (max-width:860px){
+  main{grid-template-columns:1fr}
+  #panel{border-left:0;display:none;padding:4px 14px 40px}
+  body.t-over #panel{display:block}
+  body.t-over #chatcol{display:none}
+  .tabs{display:flex}
+  header{padding:10px 14px;gap:8px}
+  #quick,#composer,#log{padding-left:14px;padding-right:14px}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
 <header>
-  <div class="logo">tri<b>ne</b></div>
-  <div class="meta">model <code id="model">-</code> &nbsp; <span id="today"></span> &nbsp; local only</div>
+  <span class="logo">trine</span>
+  <nav class="tabs" aria-label="View"><button id="tab-chat" class="on">Chat</button><button id="tab-over">Overview</button></nav>
+  <span class="sp"></span>
+  <select id="prov" aria-label="Provider"></select>
+  <select id="mod" aria-label="Model"></select>
+  <span class="tag" id="where"></span>
 </header>
 <main>
-
-<section class="card c12" aria-labelledby="h-log">
-  <h2 id="h-log">Quick log</h2>
-  <form id="logform" autocomplete="off">
-    <div class="row">
-      <div class="grow" style="flex-basis:320px">
-        <label for="logtext">What did you do</label>
-        <input id="logtext" placeholder="sleep 7.5h, spend 450 food, python 45m" required maxlength="120">
+  <section id="chatcol" aria-label="Chat">
+    <div id="quick"><div class="inner" style="padding:0">
+      <form id="logform" autocomplete="off">
+        <input id="logtext" placeholder="Quick log: sleep 7.5h, spend 450 food, python 45m" maxlength="120" aria-label="Quick log">
+        <button type="submit">Log</button>
+      </form>
+      <div id="logmsg" class="msg" role="status" aria-live="polite"></div>
+    </div></div>
+    <div id="log" aria-live="polite"><div class="inner" id="msgs"></div></div>
+    <div id="composer"><div class="inner" style="padding:0">
+      <form id="chatform" autocomplete="off">
+        <input id="chatin" placeholder="Message trine" maxlength="2000" aria-label="Message">
+        <button class="solid" type="submit" id="send">Send</button>
+      </form>
+      <div class="links">
+        <button class="link" id="checkin" type="button">Check-in</button>
+        <button class="link" id="review" type="button">Weekly review</button>
+        <button class="link" id="reset" type="button">Clear chat</button>
       </div>
-      <fieldset class="chips"><legend>Area</legend>
-        <label class="chip"><input type="radio" name="area" value="" checked><span>Auto</span></label>
-        <label class="chip"><input type="radio" name="area" value="health"><span>Health</span></label>
-        <label class="chip"><input type="radio" name="area" value="wealth"><span>Wealth</span></label>
-        <label class="chip"><input type="radio" name="area" value="skill"><span>Skill</span></label>
-      </fieldset>
-      <button class="primary" type="submit">Log it</button>
-    </div>
-    <details>
-      <summary>Date and note (optional)</summary>
-      <div class="grid2">
-        <div><label for="logdate">Date (YYYY-MM-DD or yesterday)</label><input id="logdate" placeholder="today" maxlength="20"></div>
-        <div><label for="lognote">Note</label><input id="lognote" maxlength="200"></div>
-      </div>
+    </div></div>
+  </section>
+  <aside id="panel" aria-label="Overview">
+    <h2>Today</h2><div id="today"></div>
+    <h2>Reminders</h2><div id="reminders"></div>
+    <h2>Goals</h2><div id="goals"></div>
+    <details><summary>Add a goal</summary>
+      <form id="goalform" autocomplete="off">
+        <select id="g-area" aria-label="Area"><option>skill</option><option>health</option><option>wealth</option></select>
+        <input id="g-kind" placeholder="kind: python, sleep, spend" required maxlength="40" aria-label="Kind">
+        <input id="g-target" placeholder="target: 5h, 7h, 3000" required maxlength="20" aria-label="Target">
+        <select id="g-period" aria-label="Period"><option>week</option><option>day</option><option>month</option></select>
+        <select id="g-dir" aria-label="Direction"><option value="">default direction</option><option value="at_least">at least</option><option value="at_most">at most</option></select>
+        <input id="g-cat" placeholder="category (wealth)" maxlength="40" aria-label="Category">
+        <button type="submit">Add goal</button>
+      </form><div id="goalmsg" class="msg" role="status"></div>
     </details>
-    <div id="logmsg" class="msg" role="status" aria-live="polite"></div>
-    <p class="hint">Auto recognises sleep, steps, workout, weight, mood as health; spend and income as wealth; any other word is a skill. Health and skill take 45m, 1.5h or 1h30m; money takes a number then a category.</p>
-  </form>
-</section>
-
-<section class="card c5" aria-labelledby="h-goals">
-  <h2 id="h-goals">Goals</h2>
-  <div id="goals"></div>
-  <details>
-    <summary>Add a goal</summary>
-    <form id="goalform" autocomplete="off">
-      <div class="grid2">
-        <div><label for="g-area">Area</label>
-          <select id="g-area"><option>skill</option><option>health</option><option>wealth</option></select></div>
-        <div><label for="g-kind">Kind</label><input id="g-kind" placeholder="python, sleep, spend" required maxlength="40"></div>
-        <div><label for="g-target">Target</label><input id="g-target" placeholder="5h, 7h, 3000" required maxlength="20"></div>
-        <div><label for="g-period">Per</label>
-          <select id="g-period"><option>week</option><option>day</option><option>month</option></select></div>
-        <div><label for="g-dir">Direction</label>
-          <select id="g-dir"><option value="">default</option><option value="at_least">at least</option><option value="at_most">at most</option></select></div>
-        <div><label for="g-cat">Category (wealth)</label><input id="g-cat" placeholder="food" maxlength="40"></div>
-      </div>
-      <div class="row" style="margin-top:12px"><button class="primary" type="submit">Add goal</button></div>
-      <div id="goalmsg" class="msg" role="status" aria-live="polite"></div>
-    </form>
-  </details>
-</section>
-
-<section class="card c7" aria-labelledby="h-charts">
-  <div class="row" style="align-items:center;margin-bottom:6px">
-    <h2 id="h-charts" style="margin:0">Trends</h2>
-    <div class="seg" role="group" aria-label="Range">
-      <button type="button" data-r="7" aria-pressed="true">7 days</button>
-      <button type="button" data-r="30" aria-pressed="false">30 days</button>
-    </div>
-  </div>
-  <div class="charts" id="charts"></div>
-</section>
-
-<section class="card c5" aria-labelledby="h-pat">
-  <h2 id="h-pat">Patterns</h2>
-  <div id="patterns"></div>
-</section>
-
-<section class="card c7" aria-labelledby="h-chat">
-  <h2 id="h-chat">Chat <small id="chatmodel"></small></h2>
-  <div id="chatlog" aria-live="polite"></div>
-  <form id="chatform" autocomplete="off">
-    <label for="chatin">Ask trine about your logs</label>
-    <div class="row">
-      <div class="grow"><input id="chatin" placeholder="How was my sleep this week?" maxlength="2000"></div>
-      <button class="primary" type="submit" id="send">Send</button>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <button type="button" id="checkin">Check-in</button>
-      <button type="button" id="review">Weekly review</button>
-      <button type="button" id="reset" class="x">Clear chat</button>
-    </div>
-    <p class="hint">History is kept in memory only and is gone when you stop the server.</p>
-  </form>
-</section>
-
-<section class="card c12" aria-labelledby="h-recent">
-  <h2 id="h-recent">Recent entries <small id="total"></small></h2>
-  <ul class="plain" id="entries"></ul>
-</section>
-
-<section class="card c12" aria-labelledby="h-imp">
-  <h2 id="h-imp">Import CSV</h2>
-  <form id="impform">
-    <div class="row">
-      <div><label for="imp-kind">Type</label>
-        <select id="imp-kind"><option value="fitness">Fitness (one row per day)</option><option value="expenses">Expenses (bank statement)</option></select></div>
-      <div class="grow"><label for="imp-file">CSV file</label><input id="imp-file" type="file" accept=".csv,text/csv" required></div>
-      <button class="primary" type="submit">Import</button>
-    </div>
-    <div id="impmsg" class="msg" role="status" aria-live="polite"></div>
-  </form>
-</section>
+    <h2>Trends, 30 days</h2><div id="charts"></div>
+    <h2>Patterns</h2><div id="patterns"></div>
+    <h2>Memory</h2><div id="memwarn"></div><div id="memory"></div>
+    <h2>Activity</h2><div id="audit"></div>
+    <h2>MCP servers</h2><div id="mcp"></div>
+    <h2>Recent entries <span id="total" class="d"></span></h2><div id="entries"></div>
+    <details><summary>Import CSV</summary>
+      <form id="impform">
+        <select id="imp-kind" aria-label="Kind"><option value="fitness">Fitness (one row per day)</option><option value="expenses">Expenses (bank statement)</option></select>
+        <input id="imp-file" type="file" accept=".csv,text/csv" required aria-label="CSV file">
+        <button type="submit">Import</button>
+      </form><div id="impmsg" class="msg" role="status"></div>
+    </details>
+  </aside>
 </main>
 <footer id="foot">trine is a personal tracking aid, not medical or financial advice. Your data stays on this device.</footer>
-</div>
-
 <script>
 "use strict";
-const $ = (id) => document.getElementById(id);
-const NS = "http://www.w3.org/2000/svg";
-let DATA = null, RANGE = 7;
-
-function el(tag, props, ...kids) {           // text always goes through textContent
+const $ = id => document.getElementById(id);
+function el(tag, attrs, ...kids) {
   const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props || {})) {
-    if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else e.setAttribute(k, v);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e[k] = v; else e.setAttribute(k, v);
   }
-  for (const k of kids) e.append(k);
-  return e;
-}
-function sv(tag, attrs, text) {
-  const e = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
-  if (text !== undefined) e.textContent = text;
+  for (const c of kids) if (c != null) e.append(c);
   return e;
 }
 async function api(path, body) {
-  const opt = body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)};
-  let r;
-  try { r = await fetch(path, opt); } catch (e) { throw new Error("cannot reach the trine server"); }
+  const r = await fetch(path, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
   return j;
 }
-function say(id, text, kind) { const m = $(id); m.textContent = text; m.className = "msg " + (kind || ""); }
-const fmt = (x) => (Math.round(x * 10) / 10).toString();
-// 6.96 must not show as "7" next to a goal of 7: it would read as on track.
-const fmtVs = (x, t) => (fmt(x) === fmt(t) && x !== t ? x.toFixed(2) : fmt(x));
-const unitOf = (u) => u ? " " + u : "";
+const say = (id, t) => { $(id).textContent = t || ""; };
+let DATA = null;
+const MODELS = {};  // provider -> model names, filled when the picker is used
 
+// ---------- panel ----------
+function item(text, detail, onx, xlabel) {
+  const row = el("div", {class: "item"}, el("span", {class: "t"}, text));
+  if (detail) row.append(el("span", {class: "d"}, detail));
+  if (onx) row.append(el("button", {class: "x", "aria-label": xlabel || "Remove", title: xlabel || "Remove", onclick: onx}, "×"));
+  return row;
+}
+const empty = t => el("div", {class: "mute"}, t);
+const SVG = "http://www.w3.org/2000/svg";
+function spark(label, vals, fmt) {
+  const nums = vals.filter(v => v != null);
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 100 26"); svg.setAttribute("preserveAspectRatio", "none");
+  if (nums.length > 1) {
+    const lo = Math.min(...nums), hi = Math.max(...nums), span = (hi - lo) || 1;
+    let d = "", pen = false;
+    vals.forEach((v, i) => {
+      if (v == null) { pen = false; return; }
+      d += (pen ? "L" : "M") + (i * 100 / (vals.length - 1)).toFixed(1) + " " + (24 - (v - lo) / span * 22).toFixed(1); pen = true;
+    });
+    const p = document.createElementNS(SVG, "path");
+    p.setAttribute("d", d); p.setAttribute("fill", "none"); p.setAttribute("stroke", "#111");
+    p.setAttribute("stroke-width", "1.2"); p.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.append(p);
+  }
+  return el("div", {class: "spark"}, el("span", {}, label), svg, el("span", {class: "d"}, nums.length ? fmt(nums[nums.length - 1]) : "-"));
+}
 async function load() {
-  DATA = await api("/api/dashboard");
-  $("model").textContent = DATA.model;
-  $("chatmodel").textContent = DATA.model + " at " + DATA.base_url;
-  $("today").textContent = DATA.today;
-  $("foot").textContent = DATA.disclaimer + " Your data stays on this device.";
-  renderEntries(); renderGoals(); renderCharts(); renderPatterns();
-}
-
-function renderEntries() {
-  const ul = $("entries"); ul.replaceChildren();
-  $("total").textContent = "latest " + DATA.entries.length + " of " + DATA.total_entries;
-  if (!DATA.entries.length) ul.append(el("li", {class: "empty", text: "Nothing logged in the last 30 days. Type above, or import a CSV."}));
-  for (const e of DATA.entries) {
-    const cat = e.category ? "/" + e.category : "";
-    const t = el("div", {class: "t"}, el("span", {class: "tag " + e.area, text: e.area}),
-      document.createTextNode(e.kind + cat + " " + fmt(e.value) + unitOf(e.unit)));
-    if (e.note) t.append(" ", el("i", {text: "# " + e.note}));
-    const b = el("button", {class: "x", type: "button", "aria-label": "Delete entry " + e.id, text: "delete"});
-    b.onclick = async () => { try { await api("/api/delete", {id: e.id}); await load(); } catch (x) { say("logmsg", x.message, "err"); } };
-    ul.append(el("li", {class: "entry"}, el("div", {class: "d", text: e.day}), t, b));
+  const d = DATA = await api("/api/dashboard");
+  const sel = $("prov"); sel.replaceChildren();
+  const names = d.providers.map(p => p.name);
+  if (!names.includes(d.current.provider)) names.unshift(d.current.provider);
+  names.forEach(n => sel.append(el("option", {value: n}, n)));
+  sel.value = d.current.provider;
+  if (document.activeElement !== $("mod")) {
+    const list = [...(MODELS[d.current.provider] || [])];
+    if (d.current.model && !list.includes(d.current.model)) list.unshift(d.current.model);
+    $("mod").replaceChildren(...list.map(x => el("option", {value: x}, x)));
+    $("mod").value = d.current.model;
   }
+  say("where", d.current.local ? "this device" : "leaves this device");
+  // today
+  const t = $("today"), c = d.today_card; t.replaceChildren();
+  t.append(el("div", {class: "mute"}, d.today));
+  t.append(c.logged.length ? el("div", {}, "Logged: " + c.logged.join(", ")) : empty("Nothing logged yet today."));
+  c.goals_short.forEach(g => t.append(el("div", {class: "mute"}, g)));
+  if (c.pattern) t.append(el("div", {class: "mute"}, c.pattern));
+  t.append(el("button", {class: "link", onclick: () => { tab(false); ask({action: "checkin"}, "Check-in"); }}, "Talk it through"));
+  // reminders
+  const r = $("reminders"); r.replaceChildren();
+  d.reminders.due.forEach(x => {
+    const row = item(x.text, "due " + x.due_at);
+    row.append(el("button", {class: "link", onclick: () => act("/api/reminder/done", {id: x.id})}, "done"),
+               el("button", {class: "link", onclick: () => act("/api/reminder/snooze", {id: x.id, minutes: 10})}, "10 min"),
+               el("button", {class: "link", onclick: () => act("/api/reminder/snooze", {id: x.id, minutes: 60})}, "1 h"));
+    r.append(row);
+  });
+  d.reminders.upcoming.forEach(x => r.append(item(x.text, x.due_at + (x.repeat ? " · " + x.repeat : ""), () => act("/api/reminder/delete", {id: x.id}), "Delete reminder")));
+  if (!d.reminders.due.length && !d.reminders.upcoming.length) r.append(empty("None. Say: remind me to call mom tomorrow at 6pm."));
+  // goals
+  const g = $("goals"); g.replaceChildren();
+  d.goals.forEach(x => g.append(el("div", {}, item(x.line, null, () => act("/api/goal/delete", {id: x.id}), "Remove goal"),
+    el("div", {class: "bar"}, el("i", {style: "width:" + Math.min(100, x.pct || 0) + "%"})))));
+  if (!d.goals.length) g.append(empty("No goals yet."));
+  // charts
+  const s = d.series, ch = $("charts"); ch.replaceChildren();
+  ch.append(spark("sleep", s.sleep, v => v.toFixed(1) + " h"), spark("steps", s.steps, v => String(Math.round(v))),
+            spark("spend", s.spend, v => String(Math.round(v))), spark("practice", s.practice, v => Math.round(v) + " m"));
+  // patterns
+  const p = $("patterns"); p.replaceChildren();
+  d.patterns.forEach(n => p.append(el("div", {class: "item"}, el("span", {class: "t"}, n.text))));
+  if (!d.patterns.length) p.append(empty("Log a few more days to see patterns. Associations only, never causes."));
+  // memory
+  $("memwarn").replaceChildren(...(d.hosted_warning ? [el("div", {class: "warn"}, "The selected model is hosted: notes it recalls in chat are sent to it. Pick a local model to keep them on this device.")] : []));
+  const mem = $("memory"); mem.replaceChildren();
+  d.memory.forEach(n => mem.append(item(n.text, n.created_at.slice(0, 10), () => act("/api/memory/delete", {id: n.id}), "Forget")));
+  if (!d.memory.length) mem.append(empty("Nothing saved. Say: remember my doctor is Dr. Rao."));
+  // audit
+  const a = $("audit"); a.replaceChildren();
+  d.audit.slice(0, 8).forEach(x => a.append(item(x.summary, x.outcome + " · " + x.at.slice(5, 16).replace("T", " "))));
+  if (!d.audit.length) a.append(empty("Every write, email and tool call the agent asks for is listed here."));
+  // mcp
+  const mc = $("mcp"); mc.replaceChildren();
+  d.mcp.forEach(x => mc.append(item(x.name, x.error ? "failed: " + x.error : x.running ? x.tools.length + " tools" : "starts on first use")));
+  if (!d.mcp.length) mc.append(empty("None configured. See the README: mcpServers."));
+  // entries
+  $("total").textContent = d.total_entries ? "(" + d.total_entries + " total)" : "";
+  const en = $("entries"); en.replaceChildren();
+  d.entries.forEach(e => en.append(item(e.area + "/" + e.kind + (e.category ? "/" + e.category : "") + " " + e.value + (e.unit ? " " + e.unit : ""), e.day, () => act("/api/delete", {id: e.id}), "Delete entry")));
+  if (!d.entries.length) en.append(empty("No entries yet."));
 }
+async function act(path, body) { try { await api(path, body); await load(); } catch (x) { say("logmsg", x.message); } }
 
-function renderGoals() {
-  const box = $("goals"); box.replaceChildren();
-  if (!DATA.goals.length) box.append(el("p", {class: "empty", text: "No goals yet. Add one below."}));
-  for (const g of DATA.goals) {
-    const label = g.title || (g.area + "/" + g.kind + (g.category ? "/" + g.category : ""));
-    const st = g.on_track === null ? ["not started", "none"] : g.on_track ? ["on track", "on"] : ["off track", "off"];
-    const rel = g.direction === "at_least" ? "at least" : "at most";
-    const pct = Math.max(0, Math.min(100, g.pct || 0));
-    const bar = el("div", {class: "bar" + (g.on_track === false ? " off" : ""), role: "progressbar",
-      "aria-valuenow": String(Math.round(pct)), "aria-valuemin": "0", "aria-valuemax": "100", "aria-label": label}, el("div", {style: "width:" + pct + "%"}));
-    const rm = el("button", {class: "x", type: "button", "aria-label": "Remove goal " + label, text: "remove"});
-    rm.onclick = async () => { try { await api("/api/goal/delete", {id: g.id}); await load(); } catch (x) { say("goalmsg", x.message, "err"); } };
-    box.append(el("div", {class: "goal"},
-      el("div", {class: "top"}, el("strong", {text: label}), el("span", {class: "state " + st[1], text: st[0]})),
-      bar,
-      el("div", {class: "top"}, el("span", {class: "hint", text: (g.actual === null ? "no data" : fmtVs(g.actual, g.target) + unitOf(g.unit)) +
-        " this " + g.period + " (goal " + rel + " " + fmt(g.target) + unitOf(g.unit) + ")"}), rm)));
+// ---------- model picker ----------
+async function fillModels() {
+  const m = $("mod"); m.replaceChildren(el("option", {}, "loading…"));
+  try {
+    const name = $("prov").value, r = await api("/api/models?provider=" + encodeURIComponent(name));
+    MODELS[name] = r.models;
+    m.replaceChildren(...r.models.map(x => el("option", {value: x}, x)));
+    if (r.error) addMsg("sys", r.error);
+    return r.models;
+  } catch (x) { m.replaceChildren(); addMsg("err", x.message); return []; }
+}
+async function chooseModel() {
+  const provider = $("prov").value, model = $("mod").value;
+  if (!model) return;
+  try { await api("/api/model", {provider, model}); addMsg("sys", "Using " + provider + " / " + model + "."); await load(); }
+  catch (x) { addMsg("err", x.message); }
+}
+$("prov").onchange = async () => {
+  const keep = DATA && DATA.current.model;
+  const list = await fillModels();
+  if (keep && list.includes(keep)) $("mod").value = keep;
+  await chooseModel();
+};
+$("mod").onchange = chooseModel;
+$("mod").onfocus = async () => { const keep = $("mod").value; if (!MODELS[$("prov").value]) { await fillModels(); $("mod").value = keep; } };
+
+// ---------- chat ----------
+function addMsg(cls, text) {
+  const e = el("div", {class: "m " + cls}, text);
+  $("msgs").append(e); $("log").scrollTop = $("log").scrollHeight; return e;
+}
+const LABEL = {log_entry: ["Log", "Discard"], remember: ["Save", "Discard"], remind: ["Set reminder", "Discard"], email: ["Send", "Discard"], mcp: ["Run", "Deny"]};
+function confirmCard(state) {
+  const q = state.pending, [yes, no] = LABEL[q.kind] || ["Allow", "Deny"];
+  const card = el("div", {class: "confirm", role: "alertdialog", "aria-label": "Confirm"});
+  card.append(el("b", {}, q.summary));
+  if (q.kind === "email") card.append(el("pre", {}, "To: " + q.args.to + "\nSubject: " + q.args.subject + "\n\n" + q.args.body));
+  else if (q.kind === "mcp") card.append(el("pre", {}, q.name + "\n" + JSON.stringify(q.args, null, 2)));
+  const answer = async ok => {
+    card.querySelectorAll("button").forEach(b => { b.disabled = true; });
+    try { const next = await api("/api/approve", {turn: state.turn, id: q.id, approve: ok}); card.remove(); handle(next); }
+    catch (x) { card.remove(); addMsg("err", x.message); busy(false); }
+  };
+  const note = q.kind === "mcp" ? "Untrusted external tool. It runs only if you allow it." : q.kind === "email" ? "Nothing is sent until you press Send." : "Nothing is saved until you confirm.";
+  card.append(el("div", {class: "row"}, el("button", {class: "solid", onclick: () => answer(true)}, yes), el("button", {onclick: () => answer(false)}, no), el("span", {class: "note"}, note)));
+  $("msgs").append(card); $("log").scrollTop = $("log").scrollHeight;
+  card.querySelector("button").focus();
+}
+function busy(on) { ["send", "checkin", "review"].forEach(i => { $(i).disabled = on; }); }
+function handle(r) {
+  if (r.done === false && r.pending) { confirmCard(r); return; }
+  busy(false);
+  if (r.ok === false) {
+    addMsg("err", r.error || "The model did not answer.");
+    if (r.digest) addMsg("sys", "Local digest instead:\n" + r.digest);
+  } else {
+    addMsg("bot", r.text);
+    if (r.tools && r.tools.length) addMsg("sys", "used: " + r.tools.join(", "));
   }
+  load().catch(() => {});
 }
+async function ask(body, label) {
+  busy(true);
+  addMsg("me", label || body.message);
+  const wait = addMsg("sys", "thinking…");
+  try { const r = await api("/api/chat", body); wait.remove(); handle(r); }
+  catch (x) { wait.remove(); addMsg("err", x.message); busy(false); }
+}
+$("chatform").onsubmit = e => { e.preventDefault(); const t = $("chatin").value.trim(); if (!t) return; $("chatin").value = ""; ask({message: t}); };
+$("checkin").onclick = () => ask({action: "checkin"}, "Check-in");
+$("review").onclick = () => ask({action: "review"}, "Weekly review");
+$("reset").onclick = async () => { await api("/api/chat", {action: "reset"}).catch(() => {}); $("msgs").replaceChildren(); busy(false); };
 
-function renderPatterns() {
-  const box = $("patterns"); box.replaceChildren();
-  if (!DATA.patterns.length) box.append(el("p", {class: "empty", text: "None yet. Patterns need a few weeks of logs across areas."}));
-  for (const n of DATA.patterns) box.append(el("div", {class: "note", text: n.text}));
-}
-
-// ---- charts: plain SVG --------------------------------------------------
-function barChart(title, labels, values, unit, color) {
-  const W = 300, H = 120, L = 30, B = 16, T = 8, n = values.length;
-  const max = Math.max(1, ...values.map((v) => v || 0));
-  const s = sv("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": title + ", last " + n + " days"});
-  s.append(sv("line", {x1: L, y1: H - B, x2: W, y2: H - B, stroke: "rgba(239,244,255,.2)"}));
-  s.append(sv("text", {x: 0, y: T + 6}, fmt(max)), sv("text", {x: 0, y: H - B}, "0"));
-  const bw = (W - L) / n;
-  values.forEach((v, i) => {
-    if (v === null) return;
-    const h = Math.max(1, (v / max) * (H - B - T));
-    const r = sv("rect", {x: L + i * bw + bw * 0.15, y: H - B - h, width: bw * 0.7, height: h, rx: 2, fill: color});
-    r.append(sv("title", {}, labels[i] + ": " + fmt(v) + unitOf(unit)));
-    s.append(r);
-  });
-  s.append(sv("text", {x: L, y: H - 3}, labels[0].slice(5)), sv("text", {x: W, y: H - 3, "text-anchor": "end"}, labels[n - 1].slice(5)));
-  return s;
-}
-function hbars(items, key, valKey, unit) {
-  const rows = items.slice(0, 5), W = 300, rh = 22, H = Math.max(rows.length * rh, rh) + 4;
-  const max = Math.max(1, ...rows.map((r) => r[valKey]));
-  const s = sv("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "totals by " + key});
-  rows.forEach((r, i) => {
-    const w = (r[valKey] / max) * (W - 150);
-    s.append(sv("text", {x: 0, y: i * rh + 14}, r[key].slice(0, 14)));
-    const rc = sv("rect", {x: 78, y: i * rh + 4, width: Math.max(2, w), height: 12, rx: 3, fill: "#ffd166"});
-    rc.append(sv("title", {}, r[key] + ": " + fmt(r[valKey]) + unitOf(unit)));
-    s.append(rc, sv("text", {x: 78 + Math.max(2, w) + 6, y: i * rh + 14}, fmt(r[valKey])));
-  });
-  return s;
-}
-const lastN = (a) => a.slice(a.length - RANGE);
-function avg(a) { const v = a.filter((x) => x !== null); return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null; }
-function sum(a) { return a.reduce((p, c) => p + (c || 0), 0); }
-
-function renderCharts() {
-  const S = DATA.series, d = lastN(S.days), box = $("charts"); box.replaceChildren();
-  const withData = (a) => a.some((x) => x !== null);
-  const panel = (title, stat, svg) => el("div", {class: "chart"}, el("h3", {}, el("span", {text: title}), el("b", {text: stat})), svg);
-  const slp = lastN(S.sleep), stp = lastN(S.steps), pr = lastN(S.practice), sp = lastN(S.spend);
-  box.append(withData(slp) ? panel("Sleep (h)", "avg " + fmt(avg(slp)) + " h", barChart("Sleep hours", d, slp, "h", "#7fe3ff"))
-    : panel("Sleep (h)", "", el("p", {class: "empty", text: "No sleep logged."})));
-  box.append(withData(stp) ? panel("Steps", "avg " + Math.round(avg(stp)), barChart("Steps", d, stp, "", "#7fe3ff"))
-    : panel("Steps", "", el("p", {class: "empty", text: "No steps logged."})));
-  const cats = S.spend_by_category[String(RANGE)];
-  box.append(sum(sp) ? panel("Spending by category", "total " + fmt(sum(sp)), hbars(cats, "category", "total", ""))
-    : panel("Spending by category", "", el("p", {class: "empty", text: "No spending logged."})));
-  box.append(withData(pr) ? panel("Practice (min)", "total " + fmt(sum(pr)) + " min", barChart("Practice minutes", d, pr, "min", "#6FFF00"))
-    : panel("Practice (min)", "", el("p", {class: "empty", text: "No practice logged."})));
-}
-// ---- forms ----------------------------------------------------------------
-$("logform").onsubmit = async (ev) => {
-  ev.preventDefault();
-  const area = document.querySelector("input[name=area]:checked").value;
-  try {
-    const r = await api("/api/log", {text: $("logtext").value, area: area || null, date: $("logdate").value || null, note: $("lognote").value});
-    say("logmsg", "Logged #" + r.id + ": " + r.area + "/" + r.kind + (r.category ? "/" + r.category : "") + " " + fmt(r.value) + unitOf(r.unit) + " on " + r.day, "ok");
-    $("logtext").value = ""; $("lognote").value = ""; $("logtext").focus();
-    await load();
-  } catch (e) { say("logmsg", e.message, "err"); }
+// ---------- forms ----------
+$("logform").onsubmit = async e => {
+  e.preventDefault();
+  try { const r = await api("/api/log", {text: $("logtext").value}); say("logmsg", "Logged #" + r.id + ": " + r.area + "/" + r.kind + " " + r.value + (r.unit ? " " + r.unit : "")); $("logtext").value = ""; await load(); }
+  catch (x) { say("logmsg", x.message); }
 };
-$("goalform").onsubmit = async (ev) => {
-  ev.preventDefault();
-  try {
-    const r = await api("/api/goal", {area: $("g-area").value, kind: $("g-kind").value, target: $("g-target").value,
-      period: $("g-period").value, direction: $("g-dir").value || null, category: $("g-cat").value});
-    say("goalmsg", "Goal #" + r.id + " added: " + r.kind + " " + r.direction.replace("_", " ") + " " + fmt(r.target) + unitOf(r.unit) + " per " + r.period, "ok");
-    $("g-kind").value = ""; $("g-target").value = ""; $("g-cat").value = "";
-    await load();
-  } catch (e) { say("goalmsg", e.message, "err"); }
+$("goalform").onsubmit = async e => {
+  e.preventDefault();
+  try { await api("/api/goal", {area: $("g-area").value, kind: $("g-kind").value, target: $("g-target").value, period: $("g-period").value, direction: $("g-dir").value || null, category: $("g-cat").value}); say("goalmsg", "Goal added."); await load(); }
+  catch (x) { say("goalmsg", x.message); }
 };
-$("impform").onsubmit = async (ev) => {
-  ev.preventDefault();
-  const f = $("imp-file").files[0];
-  if (!f) return say("impmsg", "choose a CSV file first", "err");
-  if (f.size > 1900000) return say("impmsg", "file is larger than 1.9 MB", "err");
-  try {
-    const r = await api("/api/import", {kind: $("imp-kind").value, filename: f.name, content: await f.text()});
-    let m = "Imported " + r.inserted + ", skipped " + r.duplicates + " duplicates";
-    if (r.n_errors) m += ", " + r.n_errors + " unreadable rows (" + r.errors.join("; ") + ")";
-    say("impmsg", m, r.n_errors ? "err" : "ok");
-    $("imp-file").value = "";
-    await load();
-  } catch (e) { say("impmsg", e.message, "err"); }
+$("impform").onsubmit = async e => {
+  e.preventDefault();
+  const f = $("imp-file").files[0]; if (!f) return;
+  try { const r = await api("/api/import", {kind: $("imp-kind").value, filename: f.name, content: await f.text()}); say("impmsg", r.summary); await load(); }
+  catch (x) { say("impmsg", x.message); }
 };
-document.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
-  RANGE = Number(b.dataset.r);
-  document.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  renderCharts();
-});
+// ---------- tabs ----------
+function tab(over) { document.body.classList.toggle("t-over", over); $("tab-over").classList.toggle("on", over); $("tab-chat").classList.toggle("on", !over); }
+$("tab-chat").onclick = () => tab(false); $("tab-over").onclick = () => tab(true);
 
-// ---- chat -----------------------------------------------------------------
-function bubble(kind, text, extra) {
-  const b = el("div", {class: "bubble " + kind, text});
-  if (extra) b.append(extra);
-  $("chatlog").append(b); $("chatlog").scrollTop = 1e9;
-  return b;
-}
-async function chat(body, shown) {
-  const btns = [$("send"), $("checkin"), $("review")];
-  btns.forEach((b) => b.disabled = true);
-  bubble("me", shown);
-  const wait = bubble("bot", "thinking...");
-  try {
-    const r = await api("/api/chat", body);
-    wait.remove();
-    if (r.ok) bubble("bot", r.text);
-    else bubble("bot err", "LLM unavailable: " + r.error + "\nShowing the local digest instead:", el("pre", {text: r.digest}));
-  } catch (e) { wait.remove(); bubble("bot err", e.message); }
-  btns.forEach((b) => b.disabled = false);
-}
-$("chatform").onsubmit = (ev) => {
-  ev.preventDefault();
-  const m = $("chatin").value.trim(); if (!m) return;
-  $("chatin").value = "";
-  chat({action: "ask", message: m}, m);
-};
-$("checkin").onclick = () => chat({action: "checkin"}, "Check-in");
-$("review").onclick = () => chat({action: "review"}, "Weekly review");
-$("reset").onclick = async () => { await api("/api/chat", {action: "reset"}).catch(() => {}); $("chatlog").replaceChildren(); };
-
-load().catch((e) => say("logmsg", e.message, "err"));
+load().then(() => { if (DATA.current.local) fillModels().then(() => { $("mod").value = DATA.current.model; }); }).then(() => addMsg("empty", "Tell trine what you did (“I slept 6 hours”), ask about your week, or say “remind me to call mom tomorrow at 6”. Anything it wants to save, set or send waits for your OK.")).catch(x => addMsg("err", x.message));
 </script>
 </body>
 </html>
